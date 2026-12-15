@@ -22,13 +22,32 @@ The C++ project <https://github.com/DeusMaveriX/gta2-decompiler> is used only
 as an algorithm reference. Its licence excludes commercial use, so the Rust
 implementation is written independently and no source is copied.
 
-## Stage 2 — expressions and variables
+## Stage 2 — expressions, variables and statements (done)
 
-Give counters, variables and string IDs meaningful source names; emit official
-scripting syntax for the remaining command families from `docs/Scripting
-manual.docx`.
+Priority was chosen by frequency across the sample scripts (9,730 commands),
+not command-by-command requests: the raw `args[]` fallback covered 36.8% of
+listing lines before this stage.
+
+- Generated variable names from declaration commands, resolved through
+  pointer indices (`count1`, `savecount95`, `gen4`, `chr3`, `auto22`,
+  `arrow5`, `p1`, `function3`, …). String-table names are used for gangs,
+  zones and mission files (`LAUNCH_MISSION (bil_end.mis)`).
+- Official-style syntax for the frequent families: counter declarations and
+  assignments (`COUNTER count1 = 7`, `SET count1 = 42`, `++ count1`,
+  `SET x = (a MOD b)`), generators/doors/scores (`SWITCH_GENERATOR`,
+  `ADD_SCORE`, `FINISH_LEVEL (BONUS_1)`), threat/objective setters, common
+  boolean checks (`HAS_CHARACTER_DIED(chr1)`,
+  `LOCATE_CHARACTER_ANY_MEANS(...)`, `CHECK_SCORE_GREATER(p1, 4999999)`),
+  basic declarations/creations, and a long tail of one-/two-parameter calls.
+- Result measured on the 18 base scripts: raw `args[]` lines fell from 36.8%
+  to 2.4% (`bil.scr` 3.2%), with control-block balance unchanged.
+
+Remaining raw families: `CHANGE_BLOCK_SIDE` (packed block-face bitfields),
+`LIGHT_DECSET2`/`CREATE_LIGHT`, `DO_EASY_PHONE`, conveyor decsets, gang
+density ratios, and a few declaration structs.
 
 ## Stage 3 — full command coverage
 
-Decode all command layouts, including mission/thread boundaries and typed
-declarations, then compare the output with the official scripting manual.
+Decode the remaining command layouts (block-bitfield commands, light and
+phone structs, mission/thread boundaries) and give object/car/sound model
+IDs their enum names where the layout is known, then re-measure coverage.

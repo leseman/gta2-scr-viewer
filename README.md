@@ -34,7 +34,13 @@ control flow from the binary command graph:
 - `WHILE (cond) ... ENDWHILE` and `WHILE_EXEC (...) ... ENDWHILE`
 - `NOT (cond)`, and `AND` / `OR` condition chains
 
-Other commands keep their compact decoded form. See
+Generated variable names (assigned from declaration commands, e.g. `count1`,
+`savecount95`, `gen4`, `chr3`) and manual-style statement syntax for the
+frequent command families (counter assignments/arithmetic, generator/door/
+score calls, threat and objective setters, common boolean checks, basic
+declarations/creations) were added in stage 2: raw `args[...]` fallbacks
+dropped from 36.8% to 2.4% of lines across the sample GTA2 base scripts.
+Remaining commands keep their compact decoded form. See
 `PLAN-DECOMPILER.md` for the staged plan. The algorithm was developed from
 the SCR command semantics in GTA2-RE / reG2 and validated against the sample
 scripts in a GTA2 install (`bil.scr`, `ste.scr`, `wil.scr`, `mike1e.scr`,
