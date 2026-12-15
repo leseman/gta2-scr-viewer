@@ -42,9 +42,11 @@ listing lines before this stage.
 - Result measured on the 18 base scripts: raw `args[]` lines fell from 36.8%
   to 2.4% (`bil.scr` 3.2%), with control-block balance unchanged.
 
-Remaining raw families: `CHANGE_BLOCK_SIDE` (packed block-face bitfields),
-`LIGHT_DECSET2`/`CREATE_LIGHT`, `DO_EASY_PHONE`, conveyor decsets, gang
-density ratios, and a few declaration structs.
+`CHANGE_BLOCK SIDE/LID/TYPE` followed (bitfield-packed info word), bringing
+the measured raw share to 1.9%.
+
+Remaining raw families: `LIGHT_DECSET2`/`CREATE_LIGHT`, `DO_EASY_PHONE`,
+conveyor decsets, gang density ratios, and a few declaration structs.
 
 ## Stage 3 — full command coverage
 

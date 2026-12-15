@@ -222,6 +222,18 @@ fn uc_pos3(cmd: &Command, off: usize) -> String {
     )
 }
 
+fn flag_name(bit: u16, yes: &'static str, no: &'static str) -> &'static str {
+    if bit == 0 {
+        no
+    } else {
+        yes
+    }
+}
+
+fn rot_name(info: u16) -> u16 {
+    [0, 90, 180, 270][((info >> 14) & 3) as usize]
+}
+
 fn onoff16(cmd: &Command, off: usize) -> String {
     match idx_at(cmd, off) {
         0 => "OFF".to_string(),
@@ -837,6 +849,53 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
                 _ => "DONT_DROP".to_string(),
             }
         ),
+        // CHANGE_BLOCK family (SCR_CHANGE_BLOCK): XYZ bytes, a change-type
+        // byte, and a packed info word. SIDE: tile:10 | wall:1 | bullet:1 |
+        // flat:1 | flip:1 | rot:2. LID reuses bits 10-11 as lighting, TYPE
+        // uses type:2 | slope:6.
+        185 => {
+            let info = read_u16(&cmd.bytes, 0x0C).unwrap_or(0);
+            let face = match read_u8(&cmd.bytes, 0x0B).unwrap_or(0) {
+                1 => "LEFT".to_string(),
+                2 => "RIGHT".to_string(),
+                3 => "TOP".to_string(),
+                4 => "BOTTOM".to_string(),
+                5 => "LID".to_string(),
+                other => other.to_string(),
+            };
+            format!(
+                "CHANGE_BLOCK SIDE ({}) {} {} {} {} {} {} {}",
+                uc_pos3(cmd, 0x08),
+                face,
+                flag_name((info >> 10) & 1, "WALL", "NOT_WALL"),
+                flag_name((info >> 11) & 1, "BULLET", "NOT_BULLET"),
+                flag_name((info >> 12) & 1, "FLAT", "NOT_FLAT"),
+                flag_name((info >> 13) & 1, "FLIP", "NOT_FLIP"),
+                rot_name(info),
+                info & 0x3FF
+            )
+        }
+        186 => {
+            let info = read_u16(&cmd.bytes, 0x0C).unwrap_or(0);
+            format!(
+                "CHANGE_BLOCK LID ({}) {} {} {} {} {}",
+                uc_pos3(cmd, 0x08),
+                flag_name((info >> 12) & 1, "FLAT", "NOT_FLAT"),
+                flag_name((info >> 13) & 1, "FLIP", "NOT_FLIP"),
+                (info >> 10) & 3,
+                rot_name(info),
+                info & 0x3FF
+            )
+        }
+        187 => {
+            let info = read_u16(&cmd.bytes, 0x0C).unwrap_or(0);
+            format!(
+                "CHANGE_BLOCK TYPE ({}) {} {}",
+                uc_pos3(cmd, 0x08),
+                ["AIR", "ROAD", "PAVEMENT", "FIELD"][(info & 3) as usize],
+                (info >> 2) & 0x3F
+            )
+        }
         230 => format!(
             "DECLARE_DOOR_INFO ({}, {}, {})",
             idx_at(cmd, 0x08),
@@ -1410,6 +1469,70 @@ mod tests {
             "{out}"
         );
         assert!(out.contains("IF (HAS_CHARACTER_DIED(chr1))"), "{out}");
+    }
+
+    #[test]
+    fn change_block_family() {
+        // Values mirroring ste.scr: bottom face tile 791, top face flat.
+        let s = scr(seq([
+            cmd(
+                1,
+                185,
+                2,
+                0,
+                &[(0x08, 200 | (125 << 8)), (0x0A, 2 | (4 << 8)), (0x0C, 791)],
+            ),
+            cmd(
+                2,
+                185,
+                3,
+                0,
+                &[
+                    (0x08, 200 | (125 << 8)),
+                    (0x0A, 2 | (3 << 8)),
+                    (0x0C, 1 << 12),
+                ],
+            ),
+            // LID: tile 123, lighting 2, flat, rot 180.
+            cmd(
+                3,
+                186,
+                4,
+                0,
+                &[
+                    (0x08, 1 | (2 << 8)),
+                    (0x0A, 3),
+                    (0x0C, 123 | (2 << 10) | (1 << 12) | (2 << 14)),
+                ],
+            ),
+            // TYPE: FIELD (3), slope 5.
+            cmd(
+                4,
+                187,
+                5,
+                0,
+                &[(0x08, 1 | (2 << 8)), (0x0A, 3), (0x0C, 3 | (5 << 2))],
+            ),
+            cmd(5, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(
+            out.contains(
+                "CHANGE_BLOCK SIDE (200, 125, 2) BOTTOM NOT_WALL NOT_BULLET NOT_FLAT NOT_FLIP 0 791"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "CHANGE_BLOCK SIDE (200, 125, 2) TOP NOT_WALL NOT_BULLET FLAT NOT_FLIP 0 0"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains("CHANGE_BLOCK LID (1, 2, 3) FLAT NOT_FLIP 2 180 123"),
+            "{out}"
+        );
+        assert!(out.contains("CHANGE_BLOCK TYPE (1, 2, 3) FIELD 5"), "{out}");
     }
 
     #[test]
