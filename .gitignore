@@ -1,4 +1,6 @@
 /target/
+# Locally built binary (release builds are published via GitHub Releases)
+/gta-scr-viewer
 /backups/
 .DS_Store
 /data/
