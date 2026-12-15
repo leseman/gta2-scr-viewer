@@ -51,9 +51,12 @@ the measured raw share to 1.9%.
 `DECLARE_CARLIST`, `SET_DIR_OF_TVVAN`, and `SUPPRESS_MODEL` followed,
 bringing the measured raw share to 1.3%.
 
-Remaining raw families: conveyor decsets, gang density ratios
-(`SET_CAR_DENSITY` etc.), single door declares, mission-flag declarations,
-and a few declaration structs.
+The gang density ratio setters (`SET_CARDENSITY` … `SET_POLICEPED_RATIO`)
+followed, bringing the measured raw share to 1.1%.
+
+Remaining raw families: conveyor decsets, single door declares,
+mission-flag declarations (`PASSED_FLAG`, `TOTAL_MISSIONS`, gang mission
+totals, `FINISH_SCORE`), and a few declaration structs.
 
 ## Stage 3 — full command coverage
 

@@ -979,6 +979,27 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
             string_ref(scr, idx_at(cmd, 0x18)),
             idx_at(cmd, 0x1A)
         ),
+        // Map-zone density/ratio setters (SCR_MAP_SET_ZONE_INFO):
+        // zone string id @0x08, unused @0x0A, value @0x0C.
+        103..=112 => {
+            let name = match cmd.cmd_type {
+                103 => "SET_CARDENSITY",
+                104 => "SET_GOODCAR_RATIO",
+                105 => "SET_BADCAR_RATIO",
+                106 => "SET_POLICECAR_RATIO",
+                107 => "SET_PEDDENSITY",
+                108 => "SET_MUGGER_RATIO",
+                109 => "SET_CARTHIEF_RATIO",
+                110 => "SET_ELVIS_RATIO",
+                111 => "SET_GANG_RATIO",
+                _ => "SET_POLICEPED_RATIO",
+            };
+            format!(
+                "{name} ({}, {})",
+                string_ref(scr, idx_at(cmd, 0x08)),
+                idx_at(cmd, 0x0C)
+            )
+        }
         282 => format!("ADD_MULTIPLIER ({}, {})", n1(), idx_at(cmd, 0x0A)),
         283 => format!(
             "SET_DIR_OF_TV_VANS ({}, {})",
@@ -1720,6 +1741,28 @@ mod tests {
         assert!(out.contains("SET_DIR_OF_TV_VANS (44.500, 101.0)"), "{out}");
         assert!(out.contains("SUPPRESS_THIS_CAR_MODEL (ICECREAM)"), "{out}");
         assert!(out.contains("SUPPRESS_THIS_CAR_MODEL (NONE)"), "{out}");
+    }
+
+    #[test]
+    fn gang_density_ratios() {
+        let mut s = scr(seq([
+            cmd(1, 103, 2, 0, &[(0x08, 5), (0x0C, 600)]),
+            cmd(2, 104, 3, 0, &[(0x08, 5), (0x0C, 400)]),
+            cmd(3, 112, 4, 0, &[(0x08, 6), (0x0C, 50)]),
+            cmd(4, 60, -1, 0, &[]),
+        ]));
+        s.strings.push(crate::scr::StringEntry {
+            offset: 0,
+            str_id: 5,
+            zone_idx: 0,
+            kind: 10,
+            length: 3,
+            text: "B05".to_string(),
+        });
+        let out = render_code(&s);
+        assert!(out.contains("SET_CARDENSITY (B05, 600)"), "{out}");
+        assert!(out.contains("SET_GOODCAR_RATIO (B05, 400)"), "{out}");
+        assert!(out.contains("SET_POLICEPED_RATIO (#6, 50)"), "{out}");
     }
 
     #[test]
