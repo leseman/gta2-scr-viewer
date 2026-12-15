@@ -35,6 +35,7 @@
 //!   decompiler's heuristic and keeps indentation balanced, at the cost of
 //!   occasionally splitting a `WHILE_EXEC` condition chain.
 use crate::decode::command_summary;
+use crate::model_names::{object_name, sound_name};
 use crate::scr::{fmt_fix, read_fix16, read_i16, read_i32, read_u16, read_u8, Command, ScrFile};
 use std::collections::{HashMap, HashSet};
 
@@ -569,6 +570,31 @@ fn lock_name(idx: i16) -> String {
     name.to_string()
 }
 
+/// Trailing field of INT/STR object variants: for STR (shop) variants the
+/// value selects a shop type, otherwise it is a remap integer.
+fn shop_value(cmd: &Command, is_str_variant: bool) -> String {
+    let value = val16(cmd, 0x1C);
+    if is_str_variant {
+        match value {
+            250 => "MACHINEGUN_SHOP".to_string(),
+            251 => "OILSLICK_SHOP".to_string(),
+            252 => "MINES_SHOP".to_string(),
+            254 => "BOMB_SHOP".to_string(),
+            other => other.to_string(),
+        }
+    } else {
+        value.to_string()
+    }
+}
+
+fn play_name(idx: u8) -> String {
+    match idx {
+        0 => "PLAY_FOREVER".to_string(),
+        1 => "PLAY_INSTANT".to_string(),
+        other => other.to_string(),
+    }
+}
+
 fn threat_reaction_name(idx: i16) -> String {
     let name = match idx {
         0 => "NO_REACTION",
@@ -837,14 +863,30 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
             self_name(),
             pos3(cmd, 0x0C),
             idx_at(cmd, 0x1A),
-            idx_at(cmd, 0x18)
+            object_name(idx_at(cmd, 0x18))
+        ),
+        17..=20 => format!(
+            "OBJ_DATA {} = ({}) {} {} {}",
+            self_name(),
+            pos3(cmd, 0x0C),
+            idx_at(cmd, 0x1A),
+            object_name(idx_at(cmd, 0x18)),
+            shop_value(cmd, matches!(cmd.cmd_type, 19 | 20))
         ),
         47 | 48 => format!(
             "{} = CREATE_OBJ ({}) {} {} END",
             n1(),
             pos3(cmd, 0x0C),
             idx_at(cmd, 0x1A),
-            idx_at(cmd, 0x18)
+            object_name(idx_at(cmd, 0x18))
+        ),
+        49..=52 => format!(
+            "{} = CREATE_OBJ ({}) {} {} {} END",
+            n1(),
+            pos3(cmd, 0x0C),
+            idx_at(cmd, 0x1A),
+            object_name(idx_at(cmd, 0x18)),
+            shop_value(cmd, matches!(cmd.cmd_type, 51 | 52))
         ),
         34 | 35 => format!(
             "DESTRUCTOR {} = ({}, {}) ({}, {})",
@@ -898,6 +940,21 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
             read_u8(&cmd.bytes, 0x21).unwrap_or(0) as i8
         ),
         28 => format!("GENERATOR {}", self_name()),
+        29..=32 => {
+            let mut text = format!(
+                "GENERATOR {} = ({}) {} {} {} {}",
+                self_name(),
+                pos3(cmd, 0x0C),
+                idx_at(cmd, 0x18),
+                object_name(idx_at(cmd, 0x1A)),
+                idx_at(cmd, 0x1C),
+                idx_at(cmd, 0x1E)
+            );
+            if matches!(cmd.cmd_type, 29 | 30) {
+                text.push_str(&format!(" {}", read_u8(&cmd.bytes, 0x20).unwrap_or(0)));
+            }
+            text
+        }
         33 => format!("DESTRUCTOR {}", self_name()),
         217 => format!(
             "LIGHT {} = ({}) {} {} ({})",
@@ -1311,12 +1368,19 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
         312 => format!("SET_CAR_ROCKETPROOF ({}, {})", n1(), onoff16(cmd, 0x0A)),
         313 => format!("SET_CAR_FLAMEPROOF ({}, {})", n1(), onoff16(cmd, 0x0A)),
         316 => format!("PUT_CAR_ON_TRAILER ({}, {})", n1(), n2()),
+        327 => format!(
+            "SOUND {} = ({}) {} {}",
+            self_name(),
+            pos3(cmd, 0x0C),
+            sound_name(read_u8(&cmd.bytes, 0x18).unwrap_or(0) as i16),
+            play_name(read_u8(&cmd.bytes, 0x19).unwrap_or(0))
+        ),
         328 => format!(
             "{} = CREATE_SOUND ({}) {} {} END",
             n1(),
             pos3(cmd, 0x0C),
-            read_u8(&cmd.bytes, 0x18).unwrap_or(0),
-            read_u8(&cmd.bytes, 0x19).unwrap_or(0)
+            sound_name(read_u8(&cmd.bytes, 0x18).unwrap_or(0) as i16),
+            play_name(read_u8(&cmd.bytes, 0x19).unwrap_or(0))
         ),
         357 => format!(
             "WARP_FROM_CAR_TO_POINT ({}, {}, {})",
@@ -1437,6 +1501,15 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
         415 => format!("CLEAR_ONSCREEN_COUNTER ({})", n1()),
         416 => format!("CLEAR_CLOCK_ONLY ({})", n1()),
         424 => format!("SET_BONUS_RATING_TEXT_ID ({})", idx_at(cmd, 0x0A)),
+        425..=428 => format!(
+            "PARKED_CAR_DATA {} = ({}) {} {} {}{}",
+            self_name(),
+            pos3(cmd, 0x0C),
+            val16(cmd, 0x1A),
+            idx_at(cmd, 0x18),
+            car_name(idx_at(cmd, 0x1C)),
+            trailer_suffix(cmd)
+        ),
         433 => format!("ADD_TIME_TO_TIMER ({}, {})", n1(), val16(cmd, 0x0C)),
         _ => return replace_named_refs(&command_summary(scr, cmd), names),
     };
@@ -2415,6 +2488,44 @@ mod tests {
         assert!(
             nested.contains("ENDIF\nENDWHILE\n"),
             "nested closers stay together:\n{nested}"
+        );
+    }
+
+    #[test]
+    fn model_names_in_declarations() {
+        let s = scr(seq([
+            // OBJ_DECSET_3D: pos zero, rot 90, model 130 (CAR_SHOP).
+            cmd(5, 16, 6, 0, &[(0x18, 130), (0x1A, 90)]),
+            // OBJ_DECSET_2D_STR: model 130, shop type 250.
+            cmd(6, 19, 7, 0, &[(0x18, 130), (0x1A, 90), (0x1C, 250)]),
+            // GENERATOR_DECSET4: rot 0, obj 281 (POWERGEN), delays 100/200.
+            cmd(7, 32, 8, 0, &[(0x1A, 281), (0x1C, 100), (0x1E, 200)]),
+            // SOUND_DECSET: sound 33 (BOMB_TICK), play instant.
+            cmd(8, 327, 9, 0, &[(0x18, 33 | (1 << 8))]),
+            // PARKED_CAR_DECSET_3D: remap 0, rot 90, model 54 (TANK).
+            cmd(9, 426, 10, 0, &[(0x18, 90), (0x1C, 54), (0x1E, 0xFFFF)]),
+            cmd(10, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(
+            out.contains("OBJ_DATA obj1 = (0.0, 0.0, 0.0) 90 CAR_SHOP"),
+            "{out}"
+        );
+        assert!(
+            out.contains("OBJ_DATA obj2 = (0.0, 0.0, 0.0) 90 CAR_SHOP MACHINEGUN_SHOP"),
+            "{out}"
+        );
+        assert!(
+            out.contains("GENERATOR gen1 = (0.0, 0.0, 0.0) 0 POWERGEN 100 200"),
+            "{out}"
+        );
+        assert!(
+            out.contains("SOUND sound1 = (0.0, 0.0, 0.0) BOMB_TICK PLAY_INSTANT"),
+            "{out}"
+        );
+        assert!(
+            out.contains("PARKED_CAR_DATA auto1 = (0.0, 0.0, 0.0) 0 90 TANK"),
+            "{out}"
         );
     }
 

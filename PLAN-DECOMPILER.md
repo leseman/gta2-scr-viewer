@@ -73,7 +73,9 @@ named syntax (0 raw fallback lines). Remaining possible work:
 - Mission scripts: the per-mission `.scr` files in a GTA2 install use the
   smaller mission format and normally run combined with a base script; the
   viewer does not parse those yet.
-- Enum names for object/sound model IDs in the few declaration summaries
-  that still print numeric model IDs.
+- Enum names for object/sound model IDs (done since: `OBJ_DATA`,
+  `CREATE_OBJ`, generator and parked-car declarations, and sound
+  declarations now print model names such as `GREEN_PHONE`, `BIN`,
+  `POWER_PLANT`).
 - Rare opcodes that never occur in the sample scripts (e.g. `FOR_LOOP`,
   `DO_WHILE`) still fall back to the compact summary.

@@ -2,6 +2,7 @@ mod app;
 mod decode;
 mod decompile;
 mod highlight;
+mod model_names;
 mod opcodes;
 mod scr;
 
