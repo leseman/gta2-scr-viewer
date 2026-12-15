@@ -987,6 +987,16 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
             names.var(idx_at(cmd, 0x0C)),
             n1()
         ),
+        440 => format!(
+            "LEVEL_END_POINT_ARROW_AT ({}, {})",
+            names.var(idx_at(cmd, 0x0C)),
+            n1()
+        ),
+        441 => format!(
+            "LEVEL_END_POINT_ARROW_AT ({}, {})",
+            names.var(idx_at(cmd, 0x14)),
+            pos3(cmd, 0x08)
+        ),
         114 => format!(
             "POINT_ARROW_AT ({}, {})",
             names.var(idx_at(cmd, 0x14)),
@@ -2065,6 +2075,39 @@ mod tests {
         let out = render_code(&s);
         assert!(out.contains("SET_DEATHARREST_STATE (p1, ON)"), "{out}");
         assert!(out.contains("SET_DEATHARREST_STATE (p1, OFF)"), "{out}");
+    }
+
+    #[test]
+    fn level_end_arrows() {
+        let s = scr(seq([
+            cmd(6, 23, 7, 0, &[]),
+            // pos (44.5, 99.0, 3.0), arrow 6 — the bil.scr values.
+            cmd(
+                7,
+                441,
+                8,
+                0,
+                &[
+                    (0x08, 8192),
+                    (0x0A, 11),
+                    (0x0C, 49152),
+                    (0x0E, 24),
+                    (0x10, 49152),
+                    (0x14, 6),
+                ],
+            ),
+            cmd(8, 440, 9, 0, &[(0x08, 6), (0x0C, 6)]),
+            cmd(9, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(
+            out.contains("LEVEL_END_POINT_ARROW_AT (arrow1, 44.500, 99.0, 3.0)"),
+            "{out}"
+        );
+        assert!(
+            out.contains("LEVEL_END_POINT_ARROW_AT (arrow1, arrow1)"),
+            "{out}"
+        );
     }
 
     #[test]

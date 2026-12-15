@@ -60,9 +60,10 @@ The mission-flag declarations followed (passed/secrets flags, totals,
 finish score, gang mission/death-base flags), bringing the measured raw
 share to 0.4% (37 of 9,232 lines).
 
-Door declares (single + double), `PERFORM_SAVE_GAME`/`SAVE_GAME`, and
-`SET_DEATHARREST_STATE` followed; 27 raw lines remain, all scattered
-singles/pairs: score/arrow helpers and a few declaration structs.
+Door declares (single + double), `PERFORM_SAVE_GAME`/`SAVE_GAME`,
+`SET_DEATHARREST_STATE`, and level-end arrows followed; 24 raw lines
+remain, all scattered singles/pairs: score helpers and a few simple
+one/two-parameter commands.
 
 ## Stage 3 — full command coverage
 
