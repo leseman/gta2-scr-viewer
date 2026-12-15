@@ -138,7 +138,7 @@ fn decl_prefix(typ: u16) -> Option<&'static str> {
         36..=39 => "crane",
         40 => "crusher",
         210..=214 => "trigger",
-        217 | 218 | 301 => "light",
+        217 | 218 | 302 => "light",
         233 => "timer",
         275 | 276 => "savecount",
         287 => "radio",
@@ -232,6 +232,24 @@ fn flag_name(bit: u16, yes: &'static str, no: &'static str) -> &'static str {
 
 fn rot_name(info: u16) -> u16 {
     [0, 90, 180, 270][((info >> 14) & 3) as usize]
+}
+
+/// Light radius with the compiler quirk the reference decompiler documents:
+/// a stored radius of 8.0 or more actually means slightly under 8.0.
+fn light_radius(cmd: &Command) -> String {
+    let raw = val32(cmd, 0x1C);
+    let adjusted = if raw >= 131000 { raw - 164 } else { raw };
+    fmt_fix(adjusted as f32 / 16384.0)
+}
+
+/// Colour stored as BGR bytes; rendered as (R, G, B) like the manual.
+fn light_colour(cmd: &Command) -> String {
+    format!(
+        "{}, {}, {}",
+        read_u8(&cmd.bytes, 0x1A).unwrap_or(0),
+        read_u8(&cmd.bytes, 0x19).unwrap_or(0),
+        read_u8(&cmd.bytes, 0x18).unwrap_or(0)
+    )
 }
 
 fn onoff16(cmd: &Command, off: usize) -> String {
@@ -785,7 +803,45 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
         25 => format!("CONVEYOR {}", self_name()),
         28 => format!("GENERATOR {}", self_name()),
         33 => format!("DESTRUCTOR {}", self_name()),
-        217 | 218 => format!("LIGHT {}", self_name()),
+        217 => format!(
+            "LIGHT {} = ({}) {} {} ({})",
+            self_name(),
+            pos3(cmd, 0x0C),
+            light_radius(cmd),
+            read_u8(&cmd.bytes, 0x20).unwrap_or(0),
+            light_colour(cmd)
+        ),
+        218 => format!("LIGHT {}", self_name()),
+        219 => format!(
+            "{} = CREATE_LIGHT ({}) {} {} ({})",
+            n1(),
+            pos3(cmd, 0x0C),
+            light_radius(cmd),
+            read_u8(&cmd.bytes, 0x20).unwrap_or(0),
+            light_colour(cmd)
+        ),
+        301 => format!(
+            "{} = CREATE_LIGHT ({}) {} {} ({}) {} {} {}",
+            n1(),
+            pos3(cmd, 0x0C),
+            light_radius(cmd),
+            read_u8(&cmd.bytes, 0x20).unwrap_or(0),
+            light_colour(cmd),
+            read_u8(&cmd.bytes, 0x21).unwrap_or(0),
+            read_u8(&cmd.bytes, 0x22).unwrap_or(0),
+            read_u8(&cmd.bytes, 0x23).unwrap_or(0)
+        ),
+        302 => format!(
+            "LIGHT {} = ({}) {} {} ({}) {} {} {}",
+            self_name(),
+            pos3(cmd, 0x0C),
+            light_radius(cmd),
+            read_u8(&cmd.bytes, 0x20).unwrap_or(0),
+            light_colour(cmd),
+            read_u8(&cmd.bytes, 0x21).unwrap_or(0),
+            read_u8(&cmd.bytes, 0x22).unwrap_or(0),
+            read_u8(&cmd.bytes, 0x23).unwrap_or(0)
+        ),
         233 => format!("TIMER_DATA {}", self_name()),
         275 => format!("SAVED_COUNTER {}", self_name()),
         276 => format!("SAVED_COUNTER {} = {}", self_name(), val32(cmd, 0x08)),
@@ -909,7 +965,33 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
             n3(),
             val16(cmd, 0x0A)
         ),
+        263 => format!(
+            "DO_PHONE_TEMPLATE ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
+            idx_at(cmd, 0x08),
+            string_ref(scr, idx_at(cmd, 0x1C)),
+            string_ref(scr, idx_at(cmd, 0x0E)),
+            names.var(idx_at(cmd, 0x0A)),
+            names.var(idx_at(cmd, 0x10)),
+            names.var(idx_at(cmd, 0x0C)),
+            names.var(idx_at(cmd, 0x12)),
+            names.var(idx_at(cmd, 0x14)),
+            names.var(idx_at(cmd, 0x16)),
+            string_ref(scr, idx_at(cmd, 0x18)),
+            idx_at(cmd, 0x1A)
+        ),
         282 => format!("ADD_MULTIPLIER ({}, {})", n1(), idx_at(cmd, 0x0A)),
+        329 => format!(
+            "DO_EASY_PHONE_TEMPLATE ({}, {}, {}, {}, {}, {}, {}, {}, {})",
+            idx_at(cmd, 0x08),
+            string_ref(scr, idx_at(cmd, 0x1C)),
+            names.var(idx_at(cmd, 0x0A)),
+            names.var(idx_at(cmd, 0x10)),
+            names.var(idx_at(cmd, 0x12)),
+            names.var(idx_at(cmd, 0x14)),
+            names.var(idx_at(cmd, 0x16)),
+            string_ref(scr, idx_at(cmd, 0x18)),
+            idx_at(cmd, 0x1A)
+        ),
         303 => format!("SET_CAR_NUMBER_GRAPHIC ({}, {})", n1(), idx_at(cmd, 0x0C)),
         304 => format!("DECLARE_POLICELEVEL ({})", idx_at(cmd, 0x0A)),
         311 => format!("SET_CAR_BULLETPROOF ({}, {})", n1(), onoff16(cmd, 0x0A)),
@@ -1533,6 +1615,65 @@ mod tests {
             "{out}"
         );
         assert!(out.contains("CHANGE_BLOCK TYPE (1, 2, 3) FIELD 5"), "{out}");
+    }
+
+    #[test]
+    fn light_decset2_and_phones() {
+        let s = scr(seq([
+            cmd(2, 218, 3, 0, &[]),
+            // var=2, pos=(10.0, 5.0, 0.0), BGR=(10,20,30), radius 2.0,
+            // intensity 255, on 7, off 9, shape 3.
+            cmd(
+                3,
+                301,
+                4,
+                0,
+                &[
+                    (0x08, 2),
+                    (0x0C, 32768),
+                    (0x0E, 2),
+                    (0x10, 16384),
+                    (0x12, 1),
+                    (0x18, 10 | (20 << 8)),
+                    (0x1A, 30),
+                    (0x1C, 32768),
+                    (0x20, 255 | (7 << 8)),
+                    (0x22, 9 | (3 << 8)),
+                ],
+            ),
+            // DO_EASY_PHONE words: brief 3098, c1 10, c2 11, c3 12, c4 13,
+            // c5 14, gang 45, respect 2, mission1 765.
+            cmd(
+                4,
+                329,
+                5,
+                0,
+                &[
+                    (0x08, 3098),
+                    (0x0A, 10),
+                    (0x0C, 99),
+                    (0x0E, 88),
+                    (0x10, 11),
+                    (0x12, 12),
+                    (0x14, 13),
+                    (0x16, 14),
+                    (0x18, 45),
+                    (0x1A, 2),
+                    (0x1C, 765),
+                ],
+            ),
+            cmd(5, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(out.contains("LIGHT light1"), "{out}");
+        assert!(
+            out.contains("light1 = CREATE_LIGHT (10.0, 5.0, 0.0) 2.0 255 (30, 20, 10) 7 9 3"),
+            "{out}"
+        );
+        assert!(
+            out.contains("DO_EASY_PHONE_TEMPLATE (3098, #765, #10, #11, #12, #13, #14, #45, 2)"),
+            "{out}"
+        );
     }
 
     #[test]

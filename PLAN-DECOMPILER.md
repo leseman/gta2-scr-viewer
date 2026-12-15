@@ -45,8 +45,13 @@ listing lines before this stage.
 `CHANGE_BLOCK SIDE/LID/TYPE` followed (bitfield-packed info word), bringing
 the measured raw share to 1.9%.
 
-Remaining raw families: `LIGHT_DECSET2`/`CREATE_LIGHT`, `DO_EASY_PHONE`,
-conveyor decsets, gang density ratios, and a few declaration structs.
+`LIGHT_DECSET2` (and the other light forms) plus `DO_EASY_PHONE_TEMPLATE` /
+`DO_PHONE_TEMPLATE` followed, bringing the measured raw share to 1.5%.
+
+Remaining raw families: conveyor decsets, gang density ratios
+(`SET_CAR_DENSITY` etc.), `DECLARE_CARLIST`, `SET_DIR_OF_TVVAN`,
+`SUPPRESS_MODEL`, single door declares, mission-flag declarations, and a
+few declaration structs.
 
 ## Stage 3 — full command coverage
 
