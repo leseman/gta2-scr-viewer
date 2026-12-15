@@ -78,4 +78,7 @@ named syntax (0 raw fallback lines). Remaining possible work:
   declarations now print model names such as `GREEN_PHONE`, `BIN`,
   `POWER_PLANT`).
 - Rare opcodes that never occur in the sample scripts (e.g. `FOR_LOOP`,
-  `DO_WHILE`) still fall back to the compact summary.
+  `DO_WHILE`) still fall back to the compact summary. Thread declares
+  (1–5) now render their `THREAD_WAIT_FOR_*` forms, leaving only 3
+  `jump=#…` targets on unassigned exec-loop `IF_JUMP` links (lorne) as
+  numeric references in the sample output.

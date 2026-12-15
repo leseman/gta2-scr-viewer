@@ -803,716 +803,756 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
     let n1 = || names.var(idx_at(cmd, 0x08));
     let n2 = || names.var(idx_at(cmd, 0x0A));
     let n3 = || names.var(idx_at(cmd, 0x0C));
-    let text = match cmd.cmd_type {
-        // Declarations (name assigned from this command's own pointer slot).
-        5 => format!(
-            "PLAYER_PED {} = ({}) {} {}",
-            self_name(),
-            pos3(cmd, 0x0C),
-            val16(cmd, 0x1A),
-            idx_at(cmd, 0x18)
-        ),
-        6 => format!("CHAR_DATA {}", self_name()),
-        7 | 8 => format!(
-            "CHAR_DATA {} = ({}) {} {} {}",
-            self_name(),
-            pos3(cmd, 0x0C),
-            val16(cmd, 0x1A),
-            idx_at(cmd, 0x18),
-            occupation_name(idx_at(cmd, 0x1C))
-        ),
-        41 | 42 => format!(
-            "{} = CREATE_CHAR ({}) {} {} {} END",
-            n1(),
-            pos3(cmd, 0x0C),
-            val16(cmd, 0x1A),
-            idx_at(cmd, 0x18),
-            occupation_name(idx_at(cmd, 0x1C))
-        ),
-        9 => format!("CAR_DATA {}", self_name()),
-        10..=13 => format!(
-            "CAR_DATA {} = ({}) {} {} {}{}",
-            self_name(),
-            pos3(cmd, 0x0C),
-            val16(cmd, 0x1A),
-            idx_at(cmd, 0x18),
-            car_name(idx_at(cmd, 0x1C)),
-            trailer_suffix(cmd)
-        ),
-        43..=46 => format!(
-            "{} = CREATE_CAR ({}) {} {} {}{} END",
-            n1(),
-            pos3(cmd, 0x0C),
-            val16(cmd, 0x1A),
-            idx_at(cmd, 0x18),
-            car_name(idx_at(cmd, 0x1C)),
-            trailer_suffix(cmd)
-        ),
-        394..=397 => format!(
-            "{} = CREATE_GANG_CAR ({}) {} {} {}{} END",
-            n1(),
-            pos3(cmd, 0x0C),
-            val16(cmd, 0x1A),
-            idx_at(cmd, 0x18),
-            car_name(idx_at(cmd, 0x1C)),
-            trailer_suffix(cmd)
-        ),
-        14 => format!("OBJ_DATA {}", self_name()),
-        15 | 16 => format!(
-            "OBJ_DATA {} = ({}) {} {}",
-            self_name(),
-            pos3(cmd, 0x0C),
-            idx_at(cmd, 0x1A),
-            object_name(idx_at(cmd, 0x18))
-        ),
-        17..=20 => format!(
-            "OBJ_DATA {} = ({}) {} {} {}",
-            self_name(),
-            pos3(cmd, 0x0C),
-            idx_at(cmd, 0x1A),
-            object_name(idx_at(cmd, 0x18)),
-            shop_value(cmd, matches!(cmd.cmd_type, 19 | 20))
-        ),
-        47 | 48 => format!(
-            "{} = CREATE_OBJ ({}) {} {} END",
-            n1(),
-            pos3(cmd, 0x0C),
-            idx_at(cmd, 0x1A),
-            object_name(idx_at(cmd, 0x18))
-        ),
-        49..=52 => format!(
-            "{} = CREATE_OBJ ({}) {} {} {} END",
-            n1(),
-            pos3(cmd, 0x0C),
-            idx_at(cmd, 0x1A),
-            object_name(idx_at(cmd, 0x18)),
-            shop_value(cmd, matches!(cmd.cmd_type, 51 | 52))
-        ),
-        34 | 35 => format!(
-            "DESTRUCTOR {} = ({}, {}) ({}, {})",
-            self_name(),
-            fix_at(cmd, 0x0C),
-            fix_at(cmd, 0x10),
-            fix_at(cmd, 0x14),
-            fix_at(cmd, 0x18)
-        ),
-        36 => format!("CRANE_DATA {}", self_name()),
-        38 => format!(
-            "CRANE_DATA {} = ({}, {}) {} {} {} ({}, {}) {}",
-            self_name(),
-            fix_at(cmd, 0x10),
-            fix_at(cmd, 0x14),
-            idx_at(cmd, 0x18),
-            crane_home(cmd, names),
-            if idx_at(cmd, 0x1A) == 0 {
-                "FIRST"
-            } else {
-                "SECOND"
-            },
-            fix_at(cmd, 0x1C),
-            fix_at(cmd, 0x20),
-            idx_at(cmd, 0x24)
-        ),
-        39 => format!(
-            "CRANE_DATA {} = ({}, {}) {} {}",
-            self_name(),
-            fix_at(cmd, 0x10),
-            fix_at(cmd, 0x14),
-            idx_at(cmd, 0x18),
-            crane_home(cmd, names)
-        ),
-        40 => format!(
-            "CRUSHER {} = ({}, {})",
-            self_name(),
-            fix_at(cmd, 0x0C),
-            fix_at(cmd, 0x10)
-        ),
-        21 | 22 => format!("COUNTER {} = {}", self_name(), val32(cmd, 0x08)),
-        23 => format!("ARROW_DATA {}", self_name()),
-        25 => format!("CONVEYOR {}", self_name()),
-        26 | 27 => format!(
-            "CONVEYOR {} = ({}) ({}, {}) {} {}",
-            self_name(),
-            pos3(cmd, 0x0C),
-            fix_at(cmd, 0x18),
-            fix_at(cmd, 0x1C),
-            read_u8(&cmd.bytes, 0x20).unwrap_or(0) as i8,
-            read_u8(&cmd.bytes, 0x21).unwrap_or(0) as i8
-        ),
-        28 => format!("GENERATOR {}", self_name()),
-        29..=32 => {
-            let mut text = format!(
-                "GENERATOR {} = ({}) {} {} {} {}",
+    let text =
+        match cmd.cmd_type {
+            // Declarations (name assigned from this command's own pointer slot).
+            5 => format!(
+                "PLAYER_PED {} = ({}) {} {}",
                 self_name(),
                 pos3(cmd, 0x0C),
-                idx_at(cmd, 0x18),
-                object_name(idx_at(cmd, 0x1A)),
-                idx_at(cmd, 0x1C),
-                idx_at(cmd, 0x1E)
-            );
-            if matches!(cmd.cmd_type, 29 | 30) {
-                text.push_str(&format!(" {}", read_u8(&cmd.bytes, 0x20).unwrap_or(0)));
-            }
-            text
-        }
-        33 => format!("DESTRUCTOR {}", self_name()),
-        217 => format!(
-            "LIGHT {} = ({}) {} {} ({})",
-            self_name(),
-            pos3(cmd, 0x0C),
-            light_radius(cmd),
-            read_u8(&cmd.bytes, 0x20).unwrap_or(0),
-            light_colour(cmd)
-        ),
-        218 => format!("LIGHT {}", self_name()),
-        219 => format!(
-            "{} = CREATE_LIGHT ({}) {} {} ({})",
-            n1(),
-            pos3(cmd, 0x0C),
-            light_radius(cmd),
-            read_u8(&cmd.bytes, 0x20).unwrap_or(0),
-            light_colour(cmd)
-        ),
-        301 => format!(
-            "{} = CREATE_LIGHT ({}) {} {} ({}) {} {} {}",
-            n1(),
-            pos3(cmd, 0x0C),
-            light_radius(cmd),
-            read_u8(&cmd.bytes, 0x20).unwrap_or(0),
-            light_colour(cmd),
-            read_u8(&cmd.bytes, 0x21).unwrap_or(0),
-            read_u8(&cmd.bytes, 0x22).unwrap_or(0),
-            read_u8(&cmd.bytes, 0x23).unwrap_or(0)
-        ),
-        302 => format!(
-            "LIGHT {} = ({}) {} {} ({}) {} {} {}",
-            self_name(),
-            pos3(cmd, 0x0C),
-            light_radius(cmd),
-            read_u8(&cmd.bytes, 0x20).unwrap_or(0),
-            light_colour(cmd),
-            read_u8(&cmd.bytes, 0x21).unwrap_or(0),
-            read_u8(&cmd.bytes, 0x22).unwrap_or(0),
-            read_u8(&cmd.bytes, 0x23).unwrap_or(0)
-        ),
-        233 => format!("TIMER_DATA {}", self_name()),
-        275 => format!("SAVED_COUNTER {}", self_name()),
-        276 => format!("SAVED_COUNTER {} = {}", self_name(), val32(cmd, 0x08)),
-        326 => format!("SOUND {}", self_name()),
-        // Door declares (SCR_DOOR_DATA_DEC): S1/D1 plain, S2/D2 with a
-        // car/char/model target, S3/D3 with an integer value.
-        375..=380 => {
-            let style = if cmd.cmd_type <= 377 {
-                "SINGLE"
-            } else {
-                "DOUBLE"
-            };
-            let check = if val32(cmd, 0x20) == 0 && val32(cmd, 0x24) == 0 {
-                "0.0, 0.0, 0.0, 0.0, 0.0".to_string()
-            } else {
-                format!(
-                    "{}, {}, {}, {}, {}",
-                    fix_at(cmd, 0x14),
-                    fix_at(cmd, 0x18),
-                    fix_at(cmd, 0x1C),
-                    fix_at(cmd, 0x20),
-                    fix_at(cmd, 0x24)
-                )
-            };
-            let open_type = read_u8(&cmd.bytes, 0x11).unwrap_or(0);
-            let mut text = format!(
-                "DOOR_DATA {} = {} ({}) ({}) {} {} {} {} {} {} {}",
+                val16(cmd, 0x1A),
+                idx_at(cmd, 0x18)
+            ),
+            6 => format!("CHAR_DATA {}", self_name()),
+            7 | 8 => format!(
+                "CHAR_DATA {} = ({}) {} {} {}",
                 self_name(),
-                style,
-                uc_pos3(cmd, 0x0C),
-                check,
-                face_name(read_u8(&cmd.bytes, 0x0F).unwrap_or(0)),
-                read_u8(&cmd.bytes, 0x10).unwrap_or(0),
-                door_open_name(open_type),
-                door_close_name(read_u8(&cmd.bytes, 0x12).unwrap_or(0)),
-                read_u8(&cmd.bytes, 0x13).unwrap_or(0),
-                flag_name(
-                    read_u8(&cmd.bytes, 0x28).unwrap_or(0) as u16,
-                    "FLIP_RIGHT",
-                    "NOT_FLIPPED"
-                ),
-                flag_name(
-                    read_u8(&cmd.bytes, 0x29).unwrap_or(0) as u16,
-                    "REVERSED",
-                    "NOT_REVERSED"
+                pos3(cmd, 0x0C),
+                val16(cmd, 0x1A),
+                idx_at(cmd, 0x18),
+                occupation_name(idx_at(cmd, 0x1C))
+            ),
+            41 | 42 => format!(
+                "{} = CREATE_CHAR ({}) {} {} {} END",
+                n1(),
+                pos3(cmd, 0x0C),
+                val16(cmd, 0x1A),
+                idx_at(cmd, 0x18),
+                occupation_name(idx_at(cmd, 0x1C))
+            ),
+            9 => format!("CAR_DATA {}", self_name()),
+            10..=13 => format!(
+                "CAR_DATA {} = ({}) {} {} {}{}",
+                self_name(),
+                pos3(cmd, 0x0C),
+                val16(cmd, 0x1A),
+                idx_at(cmd, 0x18),
+                car_name(idx_at(cmd, 0x1C)),
+                trailer_suffix(cmd)
+            ),
+            43..=46 => format!(
+                "{} = CREATE_CAR ({}) {} {} {}{} END",
+                n1(),
+                pos3(cmd, 0x0C),
+                val16(cmd, 0x1A),
+                idx_at(cmd, 0x18),
+                car_name(idx_at(cmd, 0x1C)),
+                trailer_suffix(cmd)
+            ),
+            394..=397 => format!(
+                "{} = CREATE_GANG_CAR ({}) {} {} {}{} END",
+                n1(),
+                pos3(cmd, 0x0C),
+                val16(cmd, 0x1A),
+                idx_at(cmd, 0x18),
+                car_name(idx_at(cmd, 0x1C)),
+                trailer_suffix(cmd)
+            ),
+            14 => format!("OBJ_DATA {}", self_name()),
+            15 | 16 => format!(
+                "OBJ_DATA {} = ({}) {} {}",
+                self_name(),
+                pos3(cmd, 0x0C),
+                idx_at(cmd, 0x1A),
+                object_name(idx_at(cmd, 0x18))
+            ),
+            17..=20 => format!(
+                "OBJ_DATA {} = ({}) {} {} {}",
+                self_name(),
+                pos3(cmd, 0x0C),
+                idx_at(cmd, 0x1A),
+                object_name(idx_at(cmd, 0x18)),
+                shop_value(cmd, matches!(cmd.cmd_type, 19 | 20))
+            ),
+            47 | 48 => format!(
+                "{} = CREATE_OBJ ({}) {} {} END",
+                n1(),
+                pos3(cmd, 0x0C),
+                idx_at(cmd, 0x1A),
+                object_name(idx_at(cmd, 0x18))
+            ),
+            49..=52 => format!(
+                "{} = CREATE_OBJ ({}) {} {} {} END",
+                n1(),
+                pos3(cmd, 0x0C),
+                idx_at(cmd, 0x1A),
+                object_name(idx_at(cmd, 0x18)),
+                shop_value(cmd, matches!(cmd.cmd_type, 51 | 52))
+            ),
+            34 | 35 => format!(
+                "DESTRUCTOR {} = ({}, {}) ({}, {})",
+                self_name(),
+                fix_at(cmd, 0x0C),
+                fix_at(cmd, 0x10),
+                fix_at(cmd, 0x14),
+                fix_at(cmd, 0x18)
+            ),
+            36 => format!("CRANE_DATA {}", self_name()),
+            38 => format!(
+                "CRANE_DATA {} = ({}, {}) {} {} {} ({}, {}) {}",
+                self_name(),
+                fix_at(cmd, 0x10),
+                fix_at(cmd, 0x14),
+                idx_at(cmd, 0x18),
+                crane_home(cmd, names),
+                if idx_at(cmd, 0x1A) == 0 {
+                    "FIRST"
+                } else {
+                    "SECOND"
+                },
+                fix_at(cmd, 0x1C),
+                fix_at(cmd, 0x20),
+                idx_at(cmd, 0x24)
+            ),
+            39 => format!(
+                "CRANE_DATA {} = ({}, {}) {} {}",
+                self_name(),
+                fix_at(cmd, 0x10),
+                fix_at(cmd, 0x14),
+                idx_at(cmd, 0x18),
+                crane_home(cmd, names)
+            ),
+            40 => format!(
+                "CRUSHER {} = ({}, {})",
+                self_name(),
+                fix_at(cmd, 0x0C),
+                fix_at(cmd, 0x10)
+            ),
+            21 | 22 => format!("COUNTER {} = {}", self_name(), val32(cmd, 0x08)),
+            23 => format!("ARROW_DATA {}", self_name()),
+            25 => format!("CONVEYOR {}", self_name()),
+            26 | 27 => format!(
+                "CONVEYOR {} = ({}) ({}, {}) {} {}",
+                self_name(),
+                pos3(cmd, 0x0C),
+                fix_at(cmd, 0x18),
+                fix_at(cmd, 0x1C),
+                read_u8(&cmd.bytes, 0x20).unwrap_or(0) as i8,
+                read_u8(&cmd.bytes, 0x21).unwrap_or(0) as i8
+            ),
+            28 => format!("GENERATOR {}", self_name()),
+            29..=32 => {
+                let mut text = format!(
+                    "GENERATOR {} = ({}) {} {} {} {}",
+                    self_name(),
+                    pos3(cmd, 0x0C),
+                    idx_at(cmd, 0x18),
+                    object_name(idx_at(cmd, 0x1A)),
+                    idx_at(cmd, 0x1C),
+                    idx_at(cmd, 0x1E)
+                );
+                if matches!(cmd.cmd_type, 29 | 30) {
+                    text.push_str(&format!(" {}", read_u8(&cmd.bytes, 0x20).unwrap_or(0)));
+                }
+                text
+            }
+            33 => format!("DESTRUCTOR {}", self_name()),
+            217 => format!(
+                "LIGHT {} = ({}) {} {} ({})",
+                self_name(),
+                pos3(cmd, 0x0C),
+                light_radius(cmd),
+                read_u8(&cmd.bytes, 0x20).unwrap_or(0),
+                light_colour(cmd)
+            ),
+            218 => format!("LIGHT {}", self_name()),
+            219 => format!(
+                "{} = CREATE_LIGHT ({}) {} {} ({})",
+                n1(),
+                pos3(cmd, 0x0C),
+                light_radius(cmd),
+                read_u8(&cmd.bytes, 0x20).unwrap_or(0),
+                light_colour(cmd)
+            ),
+            301 => format!(
+                "{} = CREATE_LIGHT ({}) {} {} ({}) {} {} {}",
+                n1(),
+                pos3(cmd, 0x0C),
+                light_radius(cmd),
+                read_u8(&cmd.bytes, 0x20).unwrap_or(0),
+                light_colour(cmd),
+                read_u8(&cmd.bytes, 0x21).unwrap_or(0),
+                read_u8(&cmd.bytes, 0x22).unwrap_or(0),
+                read_u8(&cmd.bytes, 0x23).unwrap_or(0)
+            ),
+            302 => format!(
+                "LIGHT {} = ({}) {} {} ({}) {} {} {}",
+                self_name(),
+                pos3(cmd, 0x0C),
+                light_radius(cmd),
+                read_u8(&cmd.bytes, 0x20).unwrap_or(0),
+                light_colour(cmd),
+                read_u8(&cmd.bytes, 0x21).unwrap_or(0),
+                read_u8(&cmd.bytes, 0x22).unwrap_or(0),
+                read_u8(&cmd.bytes, 0x23).unwrap_or(0)
+            ),
+            233 => format!("TIMER_DATA {}", self_name()),
+            275 => format!("SAVED_COUNTER {}", self_name()),
+            276 => format!("SAVED_COUNTER {} = {}", self_name(), val32(cmd, 0x08)),
+            326 => format!("SOUND {}", self_name()),
+            // Door declares (SCR_DOOR_DATA_DEC): S1/D1 plain, S2/D2 with a
+            // car/char/model target, S3/D3 with an integer value.
+            375..=380 => {
+                let style = if cmd.cmd_type <= 377 {
+                    "SINGLE"
+                } else {
+                    "DOUBLE"
+                };
+                let check = if val32(cmd, 0x20) == 0 && val32(cmd, 0x24) == 0 {
+                    "0.0, 0.0, 0.0, 0.0, 0.0".to_string()
+                } else {
+                    format!(
+                        "{}, {}, {}, {}, {}",
+                        fix_at(cmd, 0x14),
+                        fix_at(cmd, 0x18),
+                        fix_at(cmd, 0x1C),
+                        fix_at(cmd, 0x20),
+                        fix_at(cmd, 0x24)
+                    )
+                };
+                let open_type = read_u8(&cmd.bytes, 0x11).unwrap_or(0);
+                let mut text = format!(
+                    "DOOR_DATA {} = {} ({}) ({}) {} {} {} {} {} {} {}",
+                    self_name(),
+                    style,
+                    uc_pos3(cmd, 0x0C),
+                    check,
+                    face_name(read_u8(&cmd.bytes, 0x0F).unwrap_or(0)),
+                    read_u8(&cmd.bytes, 0x10).unwrap_or(0),
+                    door_open_name(open_type),
+                    door_close_name(read_u8(&cmd.bytes, 0x12).unwrap_or(0)),
+                    read_u8(&cmd.bytes, 0x13).unwrap_or(0),
+                    flag_name(
+                        read_u8(&cmd.bytes, 0x28).unwrap_or(0) as u16,
+                        "FLIP_RIGHT",
+                        "NOT_FLIPPED"
+                    ),
+                    flag_name(
+                        read_u8(&cmd.bytes, 0x29).unwrap_or(0) as u16,
+                        "REVERSED",
+                        "NOT_REVERSED"
+                    )
+                );
+                match cmd.cmd_type {
+                    376 | 379 => {
+                        let some = idx_at(cmd, 0x2A);
+                        let target = if open_type == 3 {
+                            car_name(some)
+                        } else {
+                            names.var(some)
+                        };
+                        text.push(' ');
+                        text.push_str(&target);
+                    }
+                    377 | 380 => {
+                        text.push_str(&format!(" {}", idx_at(cmd, 0x2A)));
+                    }
+                    _ => {}
+                }
+                text
+            }
+            400 => format!(
+                "SET_ENTER_CONTROL_STATUS ({}, {})",
+                n1(),
+                onoff16(cmd, 0x0A)
+            ),
+            408 => format!(
+                "SET_FAVOURITE_MODEL ({}, {})",
+                n1(),
+                car_name(idx_at(cmd, 0x0C))
+            ),
+            401 => format!("BONUS {}", self_name()),
+            413 => format!("ONSCREEN_COUNTER {}", self_name()),
+            // Counter assignments and arithmetic (manual "Counters" section).
+            340 => format!("SET {} = {}", n1(), val16(cmd, 0x0A)),
+            341 => format!("SET {} = {}", n1(), n2()),
+            96 => format!("++ {}", n1()),
+            97 => format!("-- {}", n1()),
+            79 => format!("{} + {}", n1(), val16(cmd, 0x0A)),
+            80 => format!("{} + {}", val16(cmd, 0x08), n2()),
+            81 => format!("{} + {}", n1(), n2()),
+            82 => format!("{} - {}", n1(), val16(cmd, 0x0A)),
+            83 => format!("{} - {}", val16(cmd, 0x08), n2()),
+            84 => format!("{} - {}", n1(), n2()),
+            308 => format!("SET {} = ({} - {})", n1(), n2(), n3()),
+            309 => format!("SET {} = ({} + {})", n1(), n2(), n3()),
+            332 => format!("SET {} = ({} - {})", n1(), n2(), val16(cmd, 0x0C)),
+            333 => format!("SET {} = ({} + {})", n1(), n2(), val16(cmd, 0x0C)),
+            334 => format!("SET {} = ({} / {})", n1(), n2(), val16(cmd, 0x0C)),
+            335 => format!("SET {} = ({} * {})", n1(), n2(), val16(cmd, 0x0C)),
+            336 => format!("SET {} = ({} MOD {})", n1(), n2(), val16(cmd, 0x0C)),
+            337 => format!("SET {} = ({} / {})", n1(), n2(), n3()),
+            338 => format!("SET {} = ({} * {})", n1(), n2(), n3()),
+            339 => format!("SET {} = ({} MOD {})", n1(), n2(), n3()),
+            // Frequent calls.
+            61 => format!(
+                "{} = CREATE_THREAD {}:",
+                n2(),
+                names.func(idx_at(cmd, 0x08))
+            ),
+            62 => format!("STOP_THREAD ({})", n2()),
+            78 => format!("GOSUB {}:", names.func(idx_at(cmd, 0x08))),
+            100 => format!("MAKE_CAR_A_DUMMY ({})", n1()),
+            113 => format!(
+                "POINT_ARROW_AT ({}, {})",
+                names.var(idx_at(cmd, 0x0C)),
+                n1()
+            ),
+            440 => format!(
+                "LEVEL_END_POINT_ARROW_AT ({}, {})",
+                names.var(idx_at(cmd, 0x0C)),
+                n1()
+            ),
+            441 => format!(
+                "LEVEL_END_POINT_ARROW_AT ({}, {})",
+                names.var(idx_at(cmd, 0x14)),
+                pos3(cmd, 0x08)
+            ),
+            114 => format!(
+                "POINT_ARROW_AT ({}, {})",
+                names.var(idx_at(cmd, 0x14)),
+                pos3(cmd, 0x08)
+            ),
+            115 => format!("ARROW_COLOUR ({}, {})", n1(), val16(cmd, 0x0A)),
+            116 => format!("REMOVE_ARROW ({})", n1()),
+            119 => format!("DISPLAY_TIMER ({}, {})", n1(), idx_at(cmd, 0x0A)),
+            120 => format!("CLEAR_TIMER ({})", n1()),
+            138 => format!("GIVE_WEAPON ({}, {})", n1(), weapon_name(idx_at(cmd, 0x0A))),
+            140 => format!("DELETE_ITEM ({})", n1()),
+            144 => format!("EXPLODE ({})", n1()),
+            164 => format!("ALTER_WANTED_LEVEL ({}, {})", n1(), idx_at(cmd, 0x0A)),
+            182 => format!("ADD_NEW_BLOCK ({})", uc_pos3(cmd, 0x08)),
+            183 => format!(
+                "REMOVE_BLOCK ({}, {})",
+                uc_pos3(cmd, 0x08),
+                match read_u8(&cmd.bytes, 0x0B).unwrap_or(0) {
+                    1 => "DO_DROP".to_string(),
+                    _ => "DONT_DROP".to_string(),
+                }
+            ),
+            // CHANGE_BLOCK family (SCR_CHANGE_BLOCK): XYZ bytes, a change-type
+            // byte, and a packed info word. SIDE: tile:10 | wall:1 | bullet:1 |
+            // flat:1 | flip:1 | rot:2. LID reuses bits 10-11 as lighting, TYPE
+            // uses type:2 | slope:6.
+            185 => {
+                let info = read_u16(&cmd.bytes, 0x0C).unwrap_or(0);
+                let face = face_name(read_u8(&cmd.bytes, 0x0B).unwrap_or(0));
+                format!(
+                    "CHANGE_BLOCK SIDE ({}) {} {} {} {} {} {} {}",
+                    uc_pos3(cmd, 0x08),
+                    face,
+                    flag_name((info >> 10) & 1, "WALL", "NOT_WALL"),
+                    flag_name((info >> 11) & 1, "BULLET", "NOT_BULLET"),
+                    flag_name((info >> 12) & 1, "FLAT", "NOT_FLAT"),
+                    flag_name((info >> 13) & 1, "FLIP", "NOT_FLIP"),
+                    rot_name(info),
+                    info & 0x3FF
                 )
-            );
-            match cmd.cmd_type {
-                376 | 379 => {
-                    let some = idx_at(cmd, 0x2A);
-                    let target = if open_type == 3 {
-                        car_name(some)
-                    } else {
-                        names.var(some)
-                    };
-                    text.push(' ');
-                    text.push_str(&target);
-                }
-                377 | 380 => {
-                    text.push_str(&format!(" {}", idx_at(cmd, 0x2A)));
-                }
-                _ => {}
             }
-            text
-        }
-        400 => format!(
-            "SET_ENTER_CONTROL_STATUS ({}, {})",
-            n1(),
-            onoff16(cmd, 0x0A)
-        ),
-        408 => format!(
-            "SET_FAVOURITE_MODEL ({}, {})",
-            n1(),
-            car_name(idx_at(cmd, 0x0C))
-        ),
-        401 => format!("BONUS {}", self_name()),
-        413 => format!("ONSCREEN_COUNTER {}", self_name()),
-        // Counter assignments and arithmetic (manual "Counters" section).
-        340 => format!("SET {} = {}", n1(), val16(cmd, 0x0A)),
-        341 => format!("SET {} = {}", n1(), n2()),
-        96 => format!("++ {}", n1()),
-        97 => format!("-- {}", n1()),
-        79 => format!("{} + {}", n1(), val16(cmd, 0x0A)),
-        80 => format!("{} + {}", val16(cmd, 0x08), n2()),
-        81 => format!("{} + {}", n1(), n2()),
-        82 => format!("{} - {}", n1(), val16(cmd, 0x0A)),
-        83 => format!("{} - {}", val16(cmd, 0x08), n2()),
-        84 => format!("{} - {}", n1(), n2()),
-        308 => format!("SET {} = ({} - {})", n1(), n2(), n3()),
-        309 => format!("SET {} = ({} + {})", n1(), n2(), n3()),
-        332 => format!("SET {} = ({} - {})", n1(), n2(), val16(cmd, 0x0C)),
-        333 => format!("SET {} = ({} + {})", n1(), n2(), val16(cmd, 0x0C)),
-        334 => format!("SET {} = ({} / {})", n1(), n2(), val16(cmd, 0x0C)),
-        335 => format!("SET {} = ({} * {})", n1(), n2(), val16(cmd, 0x0C)),
-        336 => format!("SET {} = ({} MOD {})", n1(), n2(), val16(cmd, 0x0C)),
-        337 => format!("SET {} = ({} / {})", n1(), n2(), n3()),
-        338 => format!("SET {} = ({} * {})", n1(), n2(), n3()),
-        339 => format!("SET {} = ({} MOD {})", n1(), n2(), n3()),
-        // Frequent calls.
-        61 => format!(
-            "{} = CREATE_THREAD {}:",
-            n2(),
-            names.func(idx_at(cmd, 0x08))
-        ),
-        62 => format!("STOP_THREAD ({})", n2()),
-        78 => format!("GOSUB {}:", names.func(idx_at(cmd, 0x08))),
-        100 => format!("MAKE_CAR_A_DUMMY ({})", n1()),
-        113 => format!(
-            "POINT_ARROW_AT ({}, {})",
-            names.var(idx_at(cmd, 0x0C)),
-            n1()
-        ),
-        440 => format!(
-            "LEVEL_END_POINT_ARROW_AT ({}, {})",
-            names.var(idx_at(cmd, 0x0C)),
-            n1()
-        ),
-        441 => format!(
-            "LEVEL_END_POINT_ARROW_AT ({}, {})",
-            names.var(idx_at(cmd, 0x14)),
-            pos3(cmd, 0x08)
-        ),
-        114 => format!(
-            "POINT_ARROW_AT ({}, {})",
-            names.var(idx_at(cmd, 0x14)),
-            pos3(cmd, 0x08)
-        ),
-        115 => format!("ARROW_COLOUR ({}, {})", n1(), val16(cmd, 0x0A)),
-        116 => format!("REMOVE_ARROW ({})", n1()),
-        119 => format!("DISPLAY_TIMER ({}, {})", n1(), idx_at(cmd, 0x0A)),
-        120 => format!("CLEAR_TIMER ({})", n1()),
-        138 => format!("GIVE_WEAPON ({}, {})", n1(), weapon_name(idx_at(cmd, 0x0A))),
-        140 => format!("DELETE_ITEM ({})", n1()),
-        144 => format!("EXPLODE ({})", n1()),
-        164 => format!("ALTER_WANTED_LEVEL ({}, {})", n1(), idx_at(cmd, 0x0A)),
-        182 => format!("ADD_NEW_BLOCK ({})", uc_pos3(cmd, 0x08)),
-        183 => format!(
-            "REMOVE_BLOCK ({}, {})",
-            uc_pos3(cmd, 0x08),
-            match read_u8(&cmd.bytes, 0x0B).unwrap_or(0) {
-                1 => "DO_DROP".to_string(),
-                _ => "DONT_DROP".to_string(),
+            186 => {
+                let info = read_u16(&cmd.bytes, 0x0C).unwrap_or(0);
+                format!(
+                    "CHANGE_BLOCK LID ({}) {} {} {} {} {}",
+                    uc_pos3(cmd, 0x08),
+                    flag_name((info >> 12) & 1, "FLAT", "NOT_FLAT"),
+                    flag_name((info >> 13) & 1, "FLIP", "NOT_FLIP"),
+                    (info >> 10) & 3,
+                    rot_name(info),
+                    info & 0x3FF
+                )
             }
-        ),
-        // CHANGE_BLOCK family (SCR_CHANGE_BLOCK): XYZ bytes, a change-type
-        // byte, and a packed info word. SIDE: tile:10 | wall:1 | bullet:1 |
-        // flat:1 | flip:1 | rot:2. LID reuses bits 10-11 as lighting, TYPE
-        // uses type:2 | slope:6.
-        185 => {
-            let info = read_u16(&cmd.bytes, 0x0C).unwrap_or(0);
-            let face = face_name(read_u8(&cmd.bytes, 0x0B).unwrap_or(0));
-            format!(
-                "CHANGE_BLOCK SIDE ({}) {} {} {} {} {} {} {}",
-                uc_pos3(cmd, 0x08),
-                face,
-                flag_name((info >> 10) & 1, "WALL", "NOT_WALL"),
-                flag_name((info >> 11) & 1, "BULLET", "NOT_BULLET"),
-                flag_name((info >> 12) & 1, "FLAT", "NOT_FLAT"),
-                flag_name((info >> 13) & 1, "FLIP", "NOT_FLIP"),
-                rot_name(info),
-                info & 0x3FF
-            )
-        }
-        186 => {
-            let info = read_u16(&cmd.bytes, 0x0C).unwrap_or(0);
-            format!(
-                "CHANGE_BLOCK LID ({}) {} {} {} {} {}",
-                uc_pos3(cmd, 0x08),
-                flag_name((info >> 12) & 1, "FLAT", "NOT_FLAT"),
-                flag_name((info >> 13) & 1, "FLIP", "NOT_FLIP"),
-                (info >> 10) & 3,
-                rot_name(info),
-                info & 0x3FF
-            )
-        }
-        187 => {
-            let info = read_u16(&cmd.bytes, 0x0C).unwrap_or(0);
-            format!(
-                "CHANGE_BLOCK TYPE ({}) {} {}",
-                uc_pos3(cmd, 0x08),
-                ["AIR", "ROAD", "PAVEMENT", "FIELD"][(info & 3) as usize],
-                (info >> 2) & 0x3F
-            )
-        }
-        173 => format!("SET_CAR_NO_COLLIDE ({})", n1()),
-        229 => format!("STOP_PHONE ({})", n1()),
-        230 => format!(
-            "DECLARE_DOOR_INFO ({}, {}, {})",
-            idx_at(cmd, 0x08),
-            idx_at(cmd, 0x0A),
-            idx_at(cmd, 0x0C)
-        ),
-        240 => format!("DECLARE_MISSION_FLAG ({}, {})", n1(), n2()),
-        // Mission/secrets flag declarations (SCR_TWO_PARAMS): flag commands
-        // take the counter in var1; totals take the value in var2; the
-        // finish score is a full 32-bit word at 0x08.
-        343 => format!("DECLARE_FINISH_SCORE ({})", val32(cmd, 0x08)),
-        344 => format!("DECLARE_TOTAL_MISSIONS ({})", val16(cmd, 0x0A)),
-        345 => format!("DECLARE_TOTAL_SECRETS ({})", val16(cmd, 0x0A)),
-        346 => format!("DECLARE_MISSIONS_PASSED_FLAG ({})", n1()),
-        347 => format!("DECLARE_GANG_ONE_MISSIONS_PASSED_FLAG ({})", n1()),
-        348 => format!("DECLARE_GANG_TWO_MISSIONS_PASSED_FLAG ({})", n1()),
-        349 => format!("DECLARE_GANG_THREE_MISSIONS_PASSED_FLAG ({})", n1()),
-        386 => format!("DECLARE_GANG_ONE_MISSIONS_TOTAL ({})", val16(cmd, 0x0A)),
-        387 => format!("DECLARE_GANG_TWO_MISSIONS_TOTAL ({})", val16(cmd, 0x0A)),
-        388 => format!("DECLARE_GANG_THREE_MISSIONS_TOTAL ({})", val16(cmd, 0x0A)),
-        389 => format!("DECLARE_SECRETS_PASSED_FLAG ({})", n1()),
-        390 => format!("DECLARE_SECRETS_FAILED_FLAG ({})", n1()),
-        429 => format!("DECLARE_GANG_ONE_MISSION_FLAG ({}, {})", n1(), n2()),
-        430 => format!("DECLARE_GANG_TWO_MISSION_FLAG ({}, {})", n1(), n2()),
-        431 => format!("DECLARE_GANG_THREE_MISSION_FLAG ({}, {})", n1(), n2()),
-        435 => format!(
-            "DECLARE_GANG_ONE_DEATH_BASE_BRIEF ({}, {})",
-            n1(),
-            idx_at(cmd, 0x0C)
-        ),
-        436 => format!(
-            "DECLARE_GANG_TWO_DEATH_BASE_BRIEF ({}, {})",
-            n1(),
-            idx_at(cmd, 0x0C)
-        ),
-        437 => format!(
-            "DECLARE_GANG_THREE_DEATH_BASE_BRIEF ({}, {})",
-            n1(),
-            idx_at(cmd, 0x0C)
-        ),
-        262 => format!(
-            "CHANGE_GANG_CHAR_RESPECT ({}, {}, {})",
-            string_ref(scr, idx_at(cmd, 0x08)),
-            n3(),
-            val16(cmd, 0x0A)
-        ),
-        263 => format!(
-            "DO_PHONE_TEMPLATE ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
-            idx_at(cmd, 0x08),
-            string_ref(scr, idx_at(cmd, 0x1C)),
-            string_ref(scr, idx_at(cmd, 0x0E)),
-            names.var(idx_at(cmd, 0x0A)),
-            names.var(idx_at(cmd, 0x10)),
-            names.var(idx_at(cmd, 0x0C)),
-            names.var(idx_at(cmd, 0x12)),
-            names.var(idx_at(cmd, 0x14)),
-            names.var(idx_at(cmd, 0x16)),
-            string_ref(scr, idx_at(cmd, 0x18)),
-            idx_at(cmd, 0x1A)
-        ),
-        // Map-zone density/ratio setters (SCR_MAP_SET_ZONE_INFO):
-        // zone string id @0x08, unused @0x0A, value @0x0C.
-        103..=112 => {
-            let name = match cmd.cmd_type {
-                103 => "SET_CARDENSITY",
-                104 => "SET_GOODCAR_RATIO",
-                105 => "SET_BADCAR_RATIO",
-                106 => "SET_POLICECAR_RATIO",
-                107 => "SET_PEDDENSITY",
-                108 => "SET_MUGGER_RATIO",
-                109 => "SET_CARTHIEF_RATIO",
-                110 => "SET_ELVIS_RATIO",
-                111 => "SET_GANG_RATIO",
-                _ => "SET_POLICEPED_RATIO",
-            };
-            format!(
-                "{name} ({}, {})",
-                string_ref(scr, idx_at(cmd, 0x08)),
+            187 => {
+                let info = read_u16(&cmd.bytes, 0x0C).unwrap_or(0);
+                format!(
+                    "CHANGE_BLOCK TYPE ({}) {} {}",
+                    uc_pos3(cmd, 0x08),
+                    ["AIR", "ROAD", "PAVEMENT", "FIELD"][(info & 3) as usize],
+                    (info >> 2) & 0x3F
+                )
+            }
+            173 => format!("SET_CAR_NO_COLLIDE ({})", n1()),
+            229 => format!("STOP_PHONE ({})", n1()),
+            230 => format!(
+                "DECLARE_DOOR_INFO ({}, {}, {})",
+                idx_at(cmd, 0x08),
+                idx_at(cmd, 0x0A),
                 idx_at(cmd, 0x0C)
-            )
-        }
-        248 => format!("ENABLE_CRANE ({})", n1()),
-        249 => format!("DISABLE_CRANE ({})", n1()),
-        278 => format!(
-            "CHANGE_CAR_LOCK ({}, {})",
-            n1(),
-            lock_name(idx_at(cmd, 0x0A))
-        ),
-        286 => format!(
-            "SET_STATION_INFO ({}, NO_TRAIN)",
-            string_ref(scr, idx_at(cmd, 0x08))
-        ),
-        288..=291 => {
-            let subtype = read_u8(&cmd.bytes, 0x0A).unwrap_or(0);
-            let is_char = subtype & 1 == 1;
-            let is_gang = subtype & 2 == 2;
-            let target = idx_at(cmd, 0x0E);
-            let extra1 = if target < 0 {
-                "NONE".to_string()
-            } else if is_gang {
-                string_ref(scr, target)
-            } else if is_char {
-                occupation_name(target)
-            } else {
-                car_name(target)
-            };
-            let remap = read_u8(&cmd.bytes, 0x0B).unwrap_or(0) as i8;
-            let lastparams = match cmd.cmd_type {
-                288 => extra1,
-                289 => format!("{extra1}, NONE"),
-                _ => format!(
-                    "{extra1}, {}",
-                    if remap == -2 {
+            ),
+            240 => format!("DECLARE_MISSION_FLAG ({}, {})", n1(), n2()),
+            // Mission/secrets flag declarations (SCR_TWO_PARAMS): flag commands
+            // take the counter in var1; totals take the value in var2; the
+            // finish score is a full 32-bit word at 0x08.
+            343 => format!("DECLARE_FINISH_SCORE ({})", val32(cmd, 0x08)),
+            344 => format!("DECLARE_TOTAL_MISSIONS ({})", val16(cmd, 0x0A)),
+            345 => format!("DECLARE_TOTAL_SECRETS ({})", val16(cmd, 0x0A)),
+            346 => format!("DECLARE_MISSIONS_PASSED_FLAG ({})", n1()),
+            347 => format!("DECLARE_GANG_ONE_MISSIONS_PASSED_FLAG ({})", n1()),
+            348 => format!("DECLARE_GANG_TWO_MISSIONS_PASSED_FLAG ({})", n1()),
+            349 => format!("DECLARE_GANG_THREE_MISSIONS_PASSED_FLAG ({})", n1()),
+            386 => format!("DECLARE_GANG_ONE_MISSIONS_TOTAL ({})", val16(cmd, 0x0A)),
+            387 => format!("DECLARE_GANG_TWO_MISSIONS_TOTAL ({})", val16(cmd, 0x0A)),
+            388 => format!("DECLARE_GANG_THREE_MISSIONS_TOTAL ({})", val16(cmd, 0x0A)),
+            389 => format!("DECLARE_SECRETS_PASSED_FLAG ({})", n1()),
+            390 => format!("DECLARE_SECRETS_FAILED_FLAG ({})", n1()),
+            429 => format!("DECLARE_GANG_ONE_MISSION_FLAG ({}, {})", n1(), n2()),
+            430 => format!("DECLARE_GANG_TWO_MISSION_FLAG ({}, {})", n1(), n2()),
+            431 => format!("DECLARE_GANG_THREE_MISSION_FLAG ({}, {})", n1(), n2()),
+            435 => format!(
+                "DECLARE_GANG_ONE_DEATH_BASE_BRIEF ({}, {})",
+                n1(),
+                idx_at(cmd, 0x0C)
+            ),
+            436 => format!(
+                "DECLARE_GANG_TWO_DEATH_BASE_BRIEF ({}, {})",
+                n1(),
+                idx_at(cmd, 0x0C)
+            ),
+            437 => format!(
+                "DECLARE_GANG_THREE_DEATH_BASE_BRIEF ({}, {})",
+                n1(),
+                idx_at(cmd, 0x0C)
+            ),
+            262 => format!(
+                "CHANGE_GANG_CHAR_RESPECT ({}, {}, {})",
+                string_ref(scr, idx_at(cmd, 0x08)),
+                n3(),
+                val16(cmd, 0x0A)
+            ),
+            263 => format!(
+                "DO_PHONE_TEMPLATE ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
+                idx_at(cmd, 0x08),
+                string_ref(scr, idx_at(cmd, 0x1C)),
+                string_ref(scr, idx_at(cmd, 0x0E)),
+                names.var(idx_at(cmd, 0x0A)),
+                names.var(idx_at(cmd, 0x10)),
+                names.var(idx_at(cmd, 0x0C)),
+                names.var(idx_at(cmd, 0x12)),
+                names.var(idx_at(cmd, 0x14)),
+                names.var(idx_at(cmd, 0x16)),
+                string_ref(scr, idx_at(cmd, 0x18)),
+                idx_at(cmd, 0x1A)
+            ),
+            // Map-zone density/ratio setters (SCR_MAP_SET_ZONE_INFO):
+            // zone string id @0x08, unused @0x0A, value @0x0C.
+            103..=112 => {
+                let name = match cmd.cmd_type {
+                    103 => "SET_CARDENSITY",
+                    104 => "SET_GOODCAR_RATIO",
+                    105 => "SET_BADCAR_RATIO",
+                    106 => "SET_POLICECAR_RATIO",
+                    107 => "SET_PEDDENSITY",
+                    108 => "SET_MUGGER_RATIO",
+                    109 => "SET_CARTHIEF_RATIO",
+                    110 => "SET_ELVIS_RATIO",
+                    111 => "SET_GANG_RATIO",
+                    _ => "SET_POLICEPED_RATIO",
+                };
+                format!(
+                    "{name} ({}, {})",
+                    string_ref(scr, idx_at(cmd, 0x08)),
+                    idx_at(cmd, 0x0C)
+                )
+            }
+            248 => format!("ENABLE_CRANE ({})", n1()),
+            249 => format!("DISABLE_CRANE ({})", n1()),
+            278 => format!(
+                "CHANGE_CAR_LOCK ({}, {})",
+                n1(),
+                lock_name(idx_at(cmd, 0x0A))
+            ),
+            286 => format!(
+                "SET_STATION_INFO ({}, NO_TRAIN)",
+                string_ref(scr, idx_at(cmd, 0x08))
+            ),
+            288..=291 => {
+                let subtype = read_u8(&cmd.bytes, 0x0A).unwrap_or(0);
+                let is_char = subtype & 1 == 1;
+                let is_gang = subtype & 2 == 2;
+                let target = idx_at(cmd, 0x0E);
+                let extra1 = if target < 0 {
+                    "NONE".to_string()
+                } else if is_gang {
+                    string_ref(scr, target)
+                } else if is_char {
+                    occupation_name(target)
+                } else {
+                    car_name(target)
+                };
+                let remap = read_u8(&cmd.bytes, 0x0B).unwrap_or(0) as i8;
+                let lastparams = match cmd.cmd_type {
+                    288 => extra1,
+                    289 => format!("{extra1}, NONE"),
+                    _ => format!(
+                        "{extra1}, {}",
+                        if remap == -2 {
+                            "NONE".to_string()
+                        } else {
+                            remap.to_string()
+                        }
+                    ),
+                };
+                let zone_idx = idx_at(cmd, 0x08);
+                let zone = if zone_idx < 0 {
+                    "NO_ZONE".to_string()
+                } else {
+                    string_ref(scr, zone_idx)
+                };
+                let car_idx = idx_at(cmd, 0x12);
+                format!(
+                    "{} = START_BONUS_CHECK ({}, {}, {}, {}, {}, {}, {}, {}, {})",
+                    names.var(idx_at(cmd, 0x18)),
+                    zone,
+                    idx_at(cmd, 0x10),
+                    read_u8(&cmd.bytes, 0x0C).unwrap_or(0),
+                    val32(cmd, 0x14),
+                    if is_char { "CHAR" } else { "CAR" },
+                    flag_name(
+                        read_u8(&cmd.bytes, 0x0D).unwrap_or(0) as u16,
+                        "EXCLUSIVE",
+                        "NOT_EXCLUSIVE"
+                    ),
+                    killed_by_name(idx_at(cmd, 0x1A)),
+                    if car_idx < 0 {
                         "NONE".to_string()
                     } else {
-                        remap.to_string()
-                    }
-                ),
-            };
-            let zone_idx = idx_at(cmd, 0x08);
-            let zone = if zone_idx < 0 {
-                "NO_ZONE".to_string()
-            } else {
-                string_ref(scr, zone_idx)
-            };
-            let car_idx = idx_at(cmd, 0x12);
-            format!(
-                "{} = START_BONUS_CHECK ({}, {}, {}, {}, {}, {}, {}, {}, {})",
-                names.var(idx_at(cmd, 0x18)),
-                zone,
-                idx_at(cmd, 0x10),
-                read_u8(&cmd.bytes, 0x0C).unwrap_or(0),
-                val32(cmd, 0x14),
-                if is_char { "CHAR" } else { "CAR" },
-                flag_name(
-                    read_u8(&cmd.bytes, 0x0D).unwrap_or(0) as u16,
-                    "EXCLUSIVE",
-                    "NOT_EXCLUSIVE"
-                ),
-                killed_by_name(idx_at(cmd, 0x1A)),
-                if car_idx < 0 {
+                        car_name(car_idx)
+                    },
+                    lastparams
+                )
+            }
+            282 => format!("ADD_MULTIPLIER ({}, {})", n1(), idx_at(cmd, 0x0A)),
+            360 => format!("MAKE_CHAR_DO_NOTHING ({})", n1()),
+            283 => format!(
+                "SET_DIR_OF_TV_VANS ({}, {})",
+                fix_at(cmd, 0x08),
+                fix_at(cmd, 0x0C)
+            ),
+            350 => format!(
+                "SUPPRESS_THIS_CAR_MODEL ({})",
+                if idx_at(cmd, 0x08) < 0 {
                     "NONE".to_string()
                 } else {
-                    car_name(car_idx)
-                },
-                lastparams
-            )
-        }
-        282 => format!("ADD_MULTIPLIER ({}, {})", n1(), idx_at(cmd, 0x0A)),
-        360 => format!("MAKE_CHAR_DO_NOTHING ({})", n1()),
-        283 => format!(
-            "SET_DIR_OF_TV_VANS ({}, {})",
-            fix_at(cmd, 0x08),
-            fix_at(cmd, 0x0C)
-        ),
-        350 => format!(
-            "SUPPRESS_THIS_CAR_MODEL ({})",
-            if idx_at(cmd, 0x08) < 0 {
-                "NONE".to_string()
-            } else {
-                car_name(idx_at(cmd, 0x08))
-            }
-        ),
-        353 => {
-            let models: Vec<String> = (0..19)
-                .map(|i| car_name(read_u8(&cmd.bytes, 0x08 + i).unwrap_or(0) as i16))
-                .collect();
-            format!("DECLARE_POWERUP_CARLIST ({})", models.join(", "))
-        }
-        329 => format!(
-            "DO_EASY_PHONE_TEMPLATE ({}, {}, {}, {}, {}, {}, {}, {}, {})",
-            idx_at(cmd, 0x08),
-            string_ref(scr, idx_at(cmd, 0x1C)),
-            names.var(idx_at(cmd, 0x0A)),
-            names.var(idx_at(cmd, 0x10)),
-            names.var(idx_at(cmd, 0x12)),
-            names.var(idx_at(cmd, 0x14)),
-            names.var(idx_at(cmd, 0x16)),
-            string_ref(scr, idx_at(cmd, 0x18)),
-            idx_at(cmd, 0x1A)
-        ),
-        303 => format!("SET_CAR_NUMBER_GRAPHIC ({}, {})", n1(), idx_at(cmd, 0x0C)),
-        304 => format!("DECLARE_POLICELEVEL ({})", idx_at(cmd, 0x0A)),
-        311 => format!("SET_CAR_BULLETPROOF ({}, {})", n1(), onoff16(cmd, 0x0A)),
-        312 => format!("SET_CAR_ROCKETPROOF ({}, {})", n1(), onoff16(cmd, 0x0A)),
-        313 => format!("SET_CAR_FLAMEPROOF ({}, {})", n1(), onoff16(cmd, 0x0A)),
-        316 => format!("PUT_CAR_ON_TRAILER ({}, {})", n1(), n2()),
-        327 => format!(
-            "SOUND {} = ({}) {} {}",
-            self_name(),
-            pos3(cmd, 0x0C),
-            sound_name(read_u8(&cmd.bytes, 0x18).unwrap_or(0) as i16),
-            play_name(read_u8(&cmd.bytes, 0x19).unwrap_or(0))
-        ),
-        328 => format!(
-            "{} = CREATE_SOUND ({}) {} {} END",
-            n1(),
-            pos3(cmd, 0x0C),
-            sound_name(read_u8(&cmd.bytes, 0x18).unwrap_or(0) as i16),
-            play_name(read_u8(&cmd.bytes, 0x19).unwrap_or(0))
-        ),
-        357 => format!(
-            "WARP_FROM_CAR_TO_POINT ({}, {}, {})",
-            n1(),
-            pos3(cmd, 0x0C),
-            idx_at(cmd, 0x0A)
-        ),
-        439 => format!(
-            "DECLARE_CRANE_POWERUP ({}, {}, {})",
-            n1(),
-            n2(),
-            uc_pos3(cmd, 0x0C)
-        ),
-        141 => format!("ADD_SCORE ({}, {})", n1(), val32(cmd, 0x0C)),
-        151 => format!(
-            "SET_CHAR_THREAT_SEARCH ({}, {})",
-            n1(),
-            threat_search_name(idx_at(cmd, 0x0A))
-        ),
-        152 => format!(
-            "SET_CHAR_THREAT_REACTION ({}, {})",
-            n1(),
-            threat_reaction_name(idx_at(cmd, 0x0A))
-        ),
-        161 => format!("DELAY_HERE ({})", idx_at(cmd, 0x0A)),
-        // STORE_* getters: source var in var1, destination counter in var2.
-        193 => format!("STORE_NUM_LIVES ({}, {})", n1(), n2()),
-        195 => format!("STORE_SCORE ({}, {})", n1(), n2()),
-        197 => format!("STORE_MULTIPLIER ({}, {})", n1(), n2()),
-        206 => format!("STORE_CAR_CURRENT_SPEED ({}, {})", n1(), n2()),
-        207 => format!("STORE_CHAR_CAR_CURRENT_SPEED ({}, {})", n1(), n2()),
-        209 => format!("STORE_CAR_MAX_SPEED ({}, {})", n1(), n2()),
-        252 => format!("STORE_LAST_CHAR_PUNCHED ({}, {})", n1(), n2()),
-        256 => format!("REMOVE_WEAPONS ({})", n1()),
-        238 => format!(
-            "SET_CHAR_SHOOTING_SKILL ({}, {})",
-            n1(),
-            accuracy_name(idx_at(cmd, 0x0A))
-        ),
-        177 => format!("OPEN_DOOR ({})", n1()),
-        178 => format!("CLOSE_DOOR ({})", n1()),
-        179 => format!("MAKE_DOOR_AUTOMATIC ({})", n1()),
-        180 => format!("MAKE_DOOR_MANUAL ({})", n1()),
-        131 => format!(
-            "SET_CHAR_OBJECTIVE ({}, {})",
-            n1(),
-            objective_name(val16(cmd, 0x0A))
-        ),
-        132 => {
-            let objective = val16(cmd, 0x0A);
-            let label = if objective == 35 {
-                if val16(cmd, 0x0E) == 0 {
-                    "ENTER_CAR_AS_DRIVER".to_string()
-                } else {
-                    "ENTER_CAR_AS_PASSENGER".to_string()
+                    car_name(idx_at(cmd, 0x08))
                 }
-            } else {
-                objective_name(objective)
-            };
-            format!("SET_CHAR_OBJECTIVE ({}, {}, {})", n1(), label, n3())
-        }
-        133 => format!(
-            "SET_CHAR_OBJECTIVE ({}, {}, {})",
-            n1(),
-            objective_name(val16(cmd, 0x0A)),
-            pos3(cmd, 0x0C)
-        ),
-        215 => format!("ENABLE_THREAD_TRIGGER ({})", n1()),
-        216 => format!("DISABLE_THREAD_TRIGGER ({})", n1()),
-        224 => format!(
-            "SET_GANG_KILL_REACTION ({}, {}, {})",
-            string_ref(scr, idx_at(cmd, 0x08)),
-            string_ref(scr, idx_at(cmd, 0x0C)),
-            val16(cmd, 0x0A)
-        ),
-        226 => format!(
-            "SET_AMBIENT_LEVEL ({}, {})",
-            fix_at(cmd, 0x08),
-            idx_at(cmd, 0x0C)
-        ),
-        266 => format!(
-            "GIVE_WEAPON ({}, {}, {})",
-            n1(),
-            weapon_name(idx_at(cmd, 0x0A)),
-            val16(cmd, 0x0C)
-        ),
-        268 => format!(
-            "SWITCH_GENERATOR ({}, {})",
-            n1(),
-            if idx_at(cmd, 0x0A) < 0 { "ON" } else { "OFF" }
-        ),
-        269 => format!("SWITCH_GENERATOR ({}, {})", n1(), val16(cmd, 0x0A)),
-        274 => format!("LAUNCH_MISSION ({})", string_ref(scr, idx_at(cmd, 0x08))),
-        277 => "SAVE_GAME ()".to_string(),
-        432 => format!("SET_DEATHARREST_STATE ({}, {})", n1(), onoff16(cmd, 0x0A)),
-        438 => format!(
-            "PERFORM_SAVE_GAME ({}, {}, {}, {}, {}, {})",
-            names.var(idx_at(cmd, 0x08)),
-            fix_at(cmd, 0x0C),
+            ),
+            353 => {
+                let models: Vec<String> = (0..19)
+                    .map(|i| car_name(read_u8(&cmd.bytes, 0x08 + i).unwrap_or(0) as i16))
+                    .collect();
+                format!("DECLARE_POWERUP_CARLIST ({})", models.join(", "))
+            }
+            329 => format!(
+                "DO_EASY_PHONE_TEMPLATE ({}, {}, {}, {}, {}, {}, {}, {}, {})",
+                idx_at(cmd, 0x08),
+                string_ref(scr, idx_at(cmd, 0x1C)),
+                names.var(idx_at(cmd, 0x0A)),
+                names.var(idx_at(cmd, 0x10)),
+                names.var(idx_at(cmd, 0x12)),
+                names.var(idx_at(cmd, 0x14)),
+                names.var(idx_at(cmd, 0x16)),
+                string_ref(scr, idx_at(cmd, 0x18)),
+                idx_at(cmd, 0x1A)
+            ),
+            303 => format!("SET_CAR_NUMBER_GRAPHIC ({}, {})", n1(), idx_at(cmd, 0x0C)),
+            304 => format!("DECLARE_POLICELEVEL ({})", idx_at(cmd, 0x0A)),
+            311 => format!("SET_CAR_BULLETPROOF ({}, {})", n1(), onoff16(cmd, 0x0A)),
+            312 => format!("SET_CAR_ROCKETPROOF ({}, {})", n1(), onoff16(cmd, 0x0A)),
+            313 => format!("SET_CAR_FLAMEPROOF ({}, {})", n1(), onoff16(cmd, 0x0A)),
+            316 => format!("PUT_CAR_ON_TRAILER ({}, {})", n1(), n2()),
+            327 => format!(
+                "SOUND {} = ({}) {} {}",
+                self_name(),
+                pos3(cmd, 0x0C),
+                sound_name(read_u8(&cmd.bytes, 0x18).unwrap_or(0) as i16),
+                play_name(read_u8(&cmd.bytes, 0x19).unwrap_or(0))
+            ),
+            328 => format!(
+                "{} = CREATE_SOUND ({}) {} {} END",
+                n1(),
+                pos3(cmd, 0x0C),
+                sound_name(read_u8(&cmd.bytes, 0x18).unwrap_or(0) as i16),
+                play_name(read_u8(&cmd.bytes, 0x19).unwrap_or(0))
+            ),
+            357 => format!(
+                "WARP_FROM_CAR_TO_POINT ({}, {}, {})",
+                n1(),
+                pos3(cmd, 0x0C),
+                idx_at(cmd, 0x0A)
+            ),
+            439 => format!(
+                "DECLARE_CRANE_POWERUP ({}, {}, {})",
+                n1(),
+                n2(),
+                uc_pos3(cmd, 0x0C)
+            ),
+            141 => format!("ADD_SCORE ({}, {})", n1(), val32(cmd, 0x0C)),
+            151 => format!(
+                "SET_CHAR_THREAT_SEARCH ({}, {})",
+                n1(),
+                threat_search_name(idx_at(cmd, 0x0A))
+            ),
+            152 => format!(
+                "SET_CHAR_THREAT_REACTION ({}, {})",
+                n1(),
+                threat_reaction_name(idx_at(cmd, 0x0A))
+            ),
+            161 => format!("DELAY_HERE ({})", idx_at(cmd, 0x0A)),
+            // STORE_* getters: source var in var1, destination counter in var2.
+            193 => format!("STORE_NUM_LIVES ({}, {})", n1(), n2()),
+            195 => format!("STORE_SCORE ({}, {})", n1(), n2()),
+            197 => format!("STORE_MULTIPLIER ({}, {})", n1(), n2()),
+            206 => format!("STORE_CAR_CURRENT_SPEED ({}, {})", n1(), n2()),
+            207 => format!("STORE_CHAR_CAR_CURRENT_SPEED ({}, {})", n1(), n2()),
+            209 => format!("STORE_CAR_MAX_SPEED ({}, {})", n1(), n2()),
+            252 => format!("STORE_LAST_CHAR_PUNCHED ({}, {})", n1(), n2()),
+            256 => format!("REMOVE_WEAPONS ({})", n1()),
+            238 => format!(
+                "SET_CHAR_SHOOTING_SKILL ({}, {})",
+                n1(),
+                accuracy_name(idx_at(cmd, 0x0A))
+            ),
+            177 => format!("OPEN_DOOR ({})", n1()),
+            178 => format!("CLOSE_DOOR ({})", n1()),
+            179 => format!("MAKE_DOOR_AUTOMATIC ({})", n1()),
+            180 => format!("MAKE_DOOR_MANUAL ({})", n1()),
+            131 => format!(
+                "SET_CHAR_OBJECTIVE ({}, {})",
+                n1(),
+                objective_name(val16(cmd, 0x0A))
+            ),
+            132 => {
+                let objective = val16(cmd, 0x0A);
+                let label = if objective == 35 {
+                    if val16(cmd, 0x0E) == 0 {
+                        "ENTER_CAR_AS_DRIVER".to_string()
+                    } else {
+                        "ENTER_CAR_AS_PASSENGER".to_string()
+                    }
+                } else {
+                    objective_name(objective)
+                };
+                format!("SET_CHAR_OBJECTIVE ({}, {}, {})", n1(), label, n3())
+            }
+            133 => format!(
+                "SET_CHAR_OBJECTIVE ({}, {}, {})",
+                n1(),
+                objective_name(val16(cmd, 0x0A)),
+                pos3(cmd, 0x0C)
+            ),
+            210 => format!("THREAD_TRIGGER {}", self_name()),
+            211 | 213 => {
+                let what = if cmd.cmd_type == 213 {
+                    "ANSWER_PHONE"
+                } else {
+                    "CHAR_IN_CAR"
+                };
+                format!(
+                    "THREAD_TRIGGER {} = THREAD_WAIT_FOR_{} ({}, {}, {}:)",
+                    self_name(),
+                    what,
+                    names.var(idx_at(cmd, 0x10)),
+                    names.var(idx_at(cmd, 0x12)),
+                    names.func(idx_at(cmd, 0x0E))
+                )
+            }
+            212 => format!(
+                "THREAD_TRIGGER {} = THREAD_WAIT_FOR_CHAR_IN_BLOCK ({}, {}, {}, {}, {}:)",
+                self_name(),
+                names.var(idx_at(cmd, 0x10)),
+                read_u8(&cmd.bytes, 0x12).unwrap_or(0),
+                read_u8(&cmd.bytes, 0x13).unwrap_or(0),
+                read_u8(&cmd.bytes, 0x14).unwrap_or(0),
+                names.func(idx_at(cmd, 0x0E))
+            ),
+            214 | 434 => {
+                format!(
+            "THREAD_TRIGGER {} = THREAD_WAIT_FOR_CHAR_IN_AREA{} ({}, {}, {}, {}, {}, {}, {}:)",
+            self_name(),
+            if cmd.cmd_type == 434 { "_ANY_MEANS" } else { "" },
+            names.var(idx_at(cmd, 0x24)),
             fix_at(cmd, 0x10),
             fix_at(cmd, 0x14),
             fix_at(cmd, 0x18),
-            fix_at(cmd, 0x1C)
-        ),
-        285 => format!(
-            "SET_STATION_INFO ({}, {}, {}, {})",
-            string_ref(scr, idx_at(cmd, 0x08)),
-            read_u8(&cmd.bytes, 0x0A).unwrap_or(0),
-            read_u8(&cmd.bytes, 0x0B).unwrap_or(0),
-            read_u8(&cmd.bytes, 0x0C).unwrap_or(0)
-        ),
-        310 => format!("GIVE_CAR_ALARM ({})", n1()),
-        319 => format!("FINISH_LEVEL ({})", bonus_name(val16(cmd, 0x0A))),
-        342 => format!("ADD_SCORE ({}, {})", n1(), n3()),
-        373 => format!("SET_SHADING_LEVEL ({})", idx_at(cmd, 0x0A)),
-        392 => format!("ADD_SCORE_NO_MULT ({}, {})", n1(), val32(cmd, 0x0C)),
-        414 => format!("ADD_ONSCREEN_COUNTER ({}, {})", n1(), n2()),
-        415 => format!("CLEAR_ONSCREEN_COUNTER ({})", n1()),
-        416 => format!("CLEAR_CLOCK_ONLY ({})", n1()),
-        424 => format!("SET_BONUS_RATING_TEXT_ID ({})", idx_at(cmd, 0x0A)),
-        425..=428 => format!(
-            "PARKED_CAR_DATA {} = ({}) {} {} {}{}",
-            self_name(),
-            pos3(cmd, 0x0C),
-            val16(cmd, 0x1A),
-            idx_at(cmd, 0x18),
-            car_name(idx_at(cmd, 0x1C)),
-            trailer_suffix(cmd)
-        ),
-        433 => format!("ADD_TIME_TO_TIMER ({}, {})", n1(), val16(cmd, 0x0C)),
-        _ => return replace_named_refs(&command_summary(scr, cmd), names),
-    };
+            fix_at(cmd, 0x1C),
+            fix_at(cmd, 0x20),
+            names.func(idx_at(cmd, 0x0E))
+        )
+            }
+            215 => format!("ENABLE_THREAD_TRIGGER ({})", n1()),
+            216 => format!("DISABLE_THREAD_TRIGGER ({})", n1()),
+            224 => format!(
+                "SET_GANG_KILL_REACTION ({}, {}, {})",
+                string_ref(scr, idx_at(cmd, 0x08)),
+                string_ref(scr, idx_at(cmd, 0x0C)),
+                val16(cmd, 0x0A)
+            ),
+            226 => format!(
+                "SET_AMBIENT_LEVEL ({}, {})",
+                fix_at(cmd, 0x08),
+                idx_at(cmd, 0x0C)
+            ),
+            266 => format!(
+                "GIVE_WEAPON ({}, {}, {})",
+                n1(),
+                weapon_name(idx_at(cmd, 0x0A)),
+                val16(cmd, 0x0C)
+            ),
+            268 => format!(
+                "SWITCH_GENERATOR ({}, {})",
+                n1(),
+                if idx_at(cmd, 0x0A) < 0 { "ON" } else { "OFF" }
+            ),
+            269 => format!("SWITCH_GENERATOR ({}, {})", n1(), val16(cmd, 0x0A)),
+            274 => format!("LAUNCH_MISSION ({})", string_ref(scr, idx_at(cmd, 0x08))),
+            277 => "SAVE_GAME ()".to_string(),
+            432 => format!("SET_DEATHARREST_STATE ({}, {})", n1(), onoff16(cmd, 0x0A)),
+            438 => format!(
+                "PERFORM_SAVE_GAME ({}, {}, {}, {}, {}, {})",
+                names.var(idx_at(cmd, 0x08)),
+                fix_at(cmd, 0x0C),
+                fix_at(cmd, 0x10),
+                fix_at(cmd, 0x14),
+                fix_at(cmd, 0x18),
+                fix_at(cmd, 0x1C)
+            ),
+            285 => format!(
+                "SET_STATION_INFO ({}, {}, {}, {})",
+                string_ref(scr, idx_at(cmd, 0x08)),
+                read_u8(&cmd.bytes, 0x0A).unwrap_or(0),
+                read_u8(&cmd.bytes, 0x0B).unwrap_or(0),
+                read_u8(&cmd.bytes, 0x0C).unwrap_or(0)
+            ),
+            310 => format!("GIVE_CAR_ALARM ({})", n1()),
+            319 => format!("FINISH_LEVEL ({})", bonus_name(val16(cmd, 0x0A))),
+            342 => format!("ADD_SCORE ({}, {})", n1(), n3()),
+            373 => format!("SET_SHADING_LEVEL ({})", idx_at(cmd, 0x0A)),
+            392 => format!("ADD_SCORE_NO_MULT ({}, {})", n1(), val32(cmd, 0x0C)),
+            414 => format!("ADD_ONSCREEN_COUNTER ({}, {})", n1(), n2()),
+            415 => format!("CLEAR_ONSCREEN_COUNTER ({})", n1()),
+            416 => format!("CLEAR_CLOCK_ONLY ({})", n1()),
+            424 => format!("SET_BONUS_RATING_TEXT_ID ({})", idx_at(cmd, 0x0A)),
+            425..=428 => format!(
+                "PARKED_CAR_DATA {} = ({}) {} {} {}{}",
+                self_name(),
+                pos3(cmd, 0x0C),
+                val16(cmd, 0x1A),
+                idx_at(cmd, 0x18),
+                car_name(idx_at(cmd, 0x1C)),
+                trailer_suffix(cmd)
+            ),
+            433 => format!("ADD_TIME_TO_TIMER ({}, {})", n1(), val16(cmd, 0x0C)),
+            _ => return replace_named_refs(&command_summary(scr, cmd), names),
+        };
     text
 }
 
@@ -2527,6 +2567,62 @@ mod tests {
             out.contains("PARKED_CAR_DATA auto1 = (0.0, 0.0, 0.0) 0 90 TANK"),
             "{out}"
         );
+    }
+
+    #[test]
+    fn thread_declares() {
+        let s = scr(seq([
+            cmd(1, 5, 2, 0, &[]),
+            cmd(2, 213, 3, 0, &[(0x0E, 20), (0x10, 1), (0x12, 30)]),
+            cmd(
+                3,
+                212,
+                4,
+                0,
+                &[(0x0E, 20), (0x10, 1), (0x12, 130 | (109 << 8)), (0x14, 6)],
+            ),
+            cmd(
+                4,
+                214,
+                5,
+                0,
+                &[
+                    (0x0E, 20),
+                    (0x10, 49152),
+                    (0x12, 39),
+                    (0x14, 16384),
+                    (0x16, 34),
+                    (0x18, 32768),
+                    (0x1E, 1),
+                    (0x20, 16384),
+                    (0x24, 1),
+                ],
+            ),
+            cmd(5, 210, 6, 0, &[]),
+            cmd(20, T_FUNCTION, 21, 0, &[]),
+            cmd(30, 9, 31, 0, &[]),
+            cmd(31, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(
+            out.contains(
+                "THREAD_TRIGGER trigger1 = THREAD_WAIT_FOR_ANSWER_PHONE (p1, auto1, function1:)"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "THREAD_TRIGGER trigger2 = THREAD_WAIT_FOR_CHAR_IN_BLOCK (p1, 130, 109, 6, function1:)"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "THREAD_TRIGGER trigger3 = THREAD_WAIT_FOR_CHAR_IN_AREA (p1, 159.0, 137.0, 2.0, 4.0, 1.0, function1:)"
+            ),
+            "{out}"
+        );
+        assert!(out.contains("THREAD_TRIGGER trigger4\n"), "{out}");
     }
 
     #[test]
