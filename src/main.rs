@@ -1,5 +1,6 @@
 mod app;
 mod decode;
+mod decompile;
 mod opcodes;
 mod scr;
 
@@ -8,14 +9,21 @@ use std::path::PathBuf;
 fn main() -> eframe::Result {
     let mut args = std::env::args_os().skip(1);
     let dump = std::env::args_os().any(|a| a == "--dump" || a == "-d");
-    let initial_path = args.find(|a| a != "--dump" && a != "-d").map(PathBuf::from);
+    let decompile = std::env::args_os().any(|a| a == "--decompile" || a == "-c");
+    let initial_path = args
+        .find(|a| a != "--dump" && a != "-d" && a != "--decompile" && a != "-c")
+        .map(PathBuf::from);
 
-    if dump {
+    if dump || decompile {
         match initial_path {
             Some(path) => match std::fs::read(&path) {
                 Ok(data) => match scr::ScrFile::parse(&data) {
                     Ok(script) => {
-                        print!("{}", decode::render_script(&script));
+                        if decompile {
+                            print!("{}", decompile::render_code(&script));
+                        } else {
+                            print!("{}", decode::render_script(&script));
+                        }
                         return Ok(());
                     }
                     Err(e) => {
@@ -30,6 +38,7 @@ fn main() -> eframe::Result {
             },
             None => {
                 eprintln!("Usage: gta-scr-viewer --dump <file.scr>");
+                eprintln!("       gta-scr-viewer --decompile <file.scr>");
                 std::process::exit(1);
             }
         }

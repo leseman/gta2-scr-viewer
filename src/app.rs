@@ -1,13 +1,22 @@
 use crate::decode::render_script;
+use crate::decompile::render_code;
 use crate::scr::ScrFile;
 use eframe::egui;
 use std::path::PathBuf;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum ViewMode {
+    Listing,
+    Decompiled,
+}
 
 pub struct App {
     path: Option<PathBuf>,
     status: String,
     script: Option<ScrFile>,
-    decoded: String,
+    listing: String,
+    decompiled: String,
+    view_mode: ViewMode,
     filter: String,
     show_strings: bool,
     show_base_ptrs: bool,
@@ -21,7 +30,9 @@ impl App {
             path: None,
             status: "Open a GTA2 .SCR file to begin.".to_string(),
             script: None,
-            decoded: String::new(),
+            listing: String::new(),
+            decompiled: String::new(),
+            view_mode: ViewMode::Listing,
             filter: String::new(),
             show_strings: true,
             show_base_ptrs: true,
@@ -38,7 +49,8 @@ impl App {
         match std::fs::read(&path) {
             Ok(data) => match ScrFile::parse(&data) {
                 Ok(scr) => {
-                    self.decoded = render_script(&scr);
+                    self.listing = render_script(&scr);
+                    self.decompiled = render_code(&scr);
                     self.status = format!(
                         "Loaded {} ({} commands, {} strings)",
                         path.display(),
@@ -54,7 +66,8 @@ impl App {
                     self.status = format!("Failed to parse {}: {}", path.display(), e);
                     self.path = Some(path);
                     self.script = None;
-                    self.decoded.clear();
+                    self.listing.clear();
+                    self.decompiled.clear();
                 }
             },
             Err(e) => {
@@ -83,13 +96,20 @@ impl App {
             }
         });
         ui.horizontal_wrapped(|ui| {
+            ui.label("View:");
+            ui.radio_value(&mut self.view_mode, ViewMode::Listing, "Raw listing");
+            ui.radio_value(&mut self.view_mode, ViewMode::Decompiled, "Decompiled code");
+        });
+        ui.horizontal_wrapped(|ui| {
             ui.label("Filter:");
             ui.text_edit_singleline(&mut self.filter);
-            ui.checkbox(&mut self.show_base_ptrs, "base pointers");
-            ui.checkbox(&mut self.show_strings, "strings");
-            ui.checkbox(&mut self.show_commands, "commands");
-            if ui.button("Copy all").clicked() {
-                ui.ctx().copy_text(self.decoded.clone());
+            if self.view_mode == ViewMode::Listing {
+                ui.checkbox(&mut self.show_base_ptrs, "base pointers");
+                ui.checkbox(&mut self.show_strings, "strings");
+                ui.checkbox(&mut self.show_commands, "commands");
+            }
+            if ui.button("Copy shown").clicked() {
+                ui.ctx().copy_text(self.filtered_text());
             }
         });
         ui.label(&self.status);
@@ -99,33 +119,39 @@ impl App {
     }
 
     fn filtered_text(&self) -> String {
-        if self.filter.trim().is_empty()
-            && self.show_base_ptrs
-            && self.show_strings
-            && self.show_commands
-        {
-            return self.decoded.clone();
+        let source = match self.view_mode {
+            ViewMode::Listing => self.listing.as_str(),
+            ViewMode::Decompiled => self.decompiled.as_str(),
+        };
+        let f = self.filter.trim().to_lowercase();
+        if f.is_empty() && self.view_mode == ViewMode::Decompiled {
+            return source.to_string();
         }
-        let f = self.filter.to_lowercase();
+        if f.is_empty() && self.show_base_ptrs && self.show_strings && self.show_commands {
+            return source.to_string();
+        }
+
         let mut out = String::new();
         let mut section = "";
-        for line in self.decoded.lines() {
-            if line.starts_with("// --- Base pointers") {
-                section = "ptr";
-            } else if line.starts_with("// --- String table") {
-                section = "str";
-            } else if line.starts_with("// --- Commands") {
-                section = "cmd";
-            }
+        for line in source.lines() {
+            if self.view_mode == ViewMode::Listing {
+                if line.starts_with("// --- Base pointers") {
+                    section = "ptr";
+                } else if line.starts_with("// --- String table") {
+                    section = "str";
+                } else if line.starts_with("// --- Commands") {
+                    section = "cmd";
+                }
 
-            let section_ok = match section {
-                "ptr" => self.show_base_ptrs,
-                "str" => self.show_strings,
-                "cmd" => self.show_commands,
-                _ => true,
-            };
-            if !section_ok {
-                continue;
+                let section_ok = match section {
+                    "ptr" => self.show_base_ptrs,
+                    "str" => self.show_strings,
+                    "cmd" => self.show_commands,
+                    _ => true,
+                };
+                if !section_ok {
+                    continue;
+                }
             }
             if !f.is_empty() && !line.to_lowercase().contains(&f) {
                 continue;

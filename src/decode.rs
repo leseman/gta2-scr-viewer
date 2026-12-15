@@ -65,7 +65,18 @@ pub fn render_script(scr: &ScrFile) -> String {
     out
 }
 
-fn format_command(scr: &ScrFile, cmd: &Command) -> String {
+/// Compact `NAME args` form used for condition atoms and decompiled lines.
+pub fn command_summary(scr: &ScrFile, cmd: &Command) -> String {
+    let name = opcode_name(cmd.cmd_type);
+    let args = decode_args(scr, cmd);
+    if args.is_empty() {
+        name.to_string()
+    } else {
+        format!("{} {}", name, args)
+    }
+}
+
+pub fn format_command(scr: &ScrFile, cmd: &Command) -> String {
     let name = opcode_name(cmd.cmd_type);
     let args = decode_args(scr, cmd);
     let next = if cmd.cmd_next < 0 {
@@ -173,6 +184,16 @@ fn decode_args(scr: &ScrFile, cmd: &Command) -> String {
             read_u16(b, 0x0A).unwrap_or(0)
         ),
         76 => "else".to_string(),
+        86 => format!("#{} < {}", read_u16(b, 0x08).unwrap_or(0), read_i16(b, 0x0A).unwrap_or(0)),
+        87 => format!("#{} < #{}", read_u16(b, 0x08).unwrap_or(0), read_u16(b, 0x0A).unwrap_or(0)),
+        88 => format!("#{} <= {}", read_u16(b, 0x08).unwrap_or(0), read_i16(b, 0x0A).unwrap_or(0)),
+        89 => format!("#{} <= #{}", read_u16(b, 0x08).unwrap_or(0), read_u16(b, 0x0A).unwrap_or(0)),
+        90 => format!("#{} > {}", read_u16(b, 0x08).unwrap_or(0), read_i16(b, 0x0A).unwrap_or(0)),
+        91 => format!("#{} > #{}", read_u16(b, 0x08).unwrap_or(0), read_u16(b, 0x0A).unwrap_or(0)),
+        92 => format!("#{} >= {}", read_u16(b, 0x08).unwrap_or(0), read_i16(b, 0x0A).unwrap_or(0)),
+        93 => format!("#{} >= #{}", read_u16(b, 0x08).unwrap_or(0), read_u16(b, 0x0A).unwrap_or(0)),
+        94 => format!("#{} = {}", read_u16(b, 0x08).unwrap_or(0), read_i16(b, 0x0A).unwrap_or(0)),
+        95 => format!("#{} = #{}", read_u16(b, 0x08).unwrap_or(0), read_u16(b, 0x0A).unwrap_or(0)),
         85 => format_raw_words(b, 0x08, 16),
         98 => format!(
             "is_or={} jump=#{}",

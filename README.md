@@ -21,7 +21,25 @@ To print a decoded listing without opening the GUI:
 
 ```sh
 ./gta-scr-viewer --dump path/to/mission.scr
+./gta-scr-viewer --decompile path/to/mission.scr
 ```
+
+## Decompiled code view
+
+A radio button above the text pane switches between the raw listing and a
+decompiled, programming-style view. The first decompiler stage reconstructs
+control flow from the binary command graph:
+
+- `IF (cond) ... ELSE ... ENDIF`
+- `WHILE (cond) ... ENDWHILE` and `WHILE_EXEC (...) ... ENDWHILE`
+- `NOT (cond)`, and `AND` / `OR` condition chains
+
+Other commands keep their compact decoded form. See
+`PLAN-DECOMPILER.md` for the staged plan. The algorithm was developed from
+the SCR command semantics in GTA2-RE / reG2 and validated against the sample
+scripts in a GTA2 install (`bil.scr`, `ste.scr`, `wil.scr`, `mike1e.scr`,
+`mike2e.scr`, `lorne2e.scr`); exec-heavy loops may still end with an
+"unclosed block" warning comment, which is reported rather than hidden.
 
 ## What is shown
 
