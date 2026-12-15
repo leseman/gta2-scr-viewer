@@ -2,6 +2,8 @@ use crate::decode::render_script;
 use crate::decompile::render_code;
 use crate::scr::ScrFile;
 use eframe::egui;
+use std::collections::hash_map::DefaultHasher;
+use std::hash::{Hash, Hasher};
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -22,6 +24,7 @@ pub struct App {
     show_base_ptrs: bool,
     show_commands: bool,
     error: Option<String>,
+    job_cache: Option<(u64, egui::text::LayoutJob)>,
 }
 
 impl App {
@@ -38,6 +41,7 @@ impl App {
             show_base_ptrs: true,
             show_commands: true,
             error: None,
+            job_cache: None,
         };
         if let Some(p) = initial {
             app.load_path(p);
@@ -118,6 +122,20 @@ impl App {
         }
     }
 
+    fn decompiled_job(&mut self, text: &str) -> egui::text::LayoutJob {
+        let mut hasher = DefaultHasher::new();
+        text.hash(&mut hasher);
+        let hash = hasher.finish();
+        if let Some((cached_hash, job)) = &self.job_cache {
+            if *cached_hash == hash {
+                return job.clone();
+            }
+        }
+        let job = crate::highlight::build_job(text);
+        self.job_cache = Some((hash, job.clone()));
+        job
+    }
+
     fn filtered_text(&self) -> String {
         let source = match self.view_mode {
             ViewMode::Listing => self.listing.as_str(),
@@ -174,6 +192,15 @@ impl eframe::App for App {
             return;
         }
         let text = self.filtered_text();
+        if self.view_mode == ViewMode::Decompiled {
+            let job = self.decompiled_job(&text);
+            egui::ScrollArea::both()
+                .auto_shrink([false, false])
+                .show(ui, |ui| {
+                    ui.label(job);
+                });
+            return;
+        }
         egui::ScrollArea::both()
             .auto_shrink([false, false])
             .show(ui, |ui| {

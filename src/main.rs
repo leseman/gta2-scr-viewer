@@ -1,6 +1,7 @@
 mod app;
 mod decode;
 mod decompile;
+mod highlight;
 mod opcodes;
 mod scr;
 
@@ -54,6 +55,10 @@ fn main() -> eframe::Result {
     eframe::run_native(
         "GTA2 SCR Viewer",
         options,
-        Box::new(move |_cc| Ok(Box::new(app::App::new(initial_path)))),
+        Box::new(move |cc| {
+            // Syntax colours in the decompiled view assume a dark editor theme.
+            cc.egui_ctx.set_visuals(eframe::egui::Visuals::dark());
+            Ok(Box::new(app::App::new(initial_path)))
+        }),
     )
 }

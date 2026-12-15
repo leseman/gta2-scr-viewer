@@ -40,7 +40,10 @@ frequent command families (counter assignments/arithmetic, generator/door/
 score calls, threat and objective setters, common boolean checks, basic
 declarations/creations) were added in stages 2–3: raw `args[...]` fallbacks
 dropped from 36.8% to zero across the 18 sample GTA2 base scripts (9,232
-decompiled lines). Remaining commands keep their compact decoded form. See
+decompiled lines). Remaining commands keep their compact decoded form. The decompiled view is
+syntax-coloured (keywords, commands, variables, values, comments in a dark
+editor palette) and separates blocks with blank lines after `ENDIF`,
+`ENDWHILE`, and function `RETURN`s. See
 `PLAN-DECOMPILER.md` for the staged plan. The algorithm was developed from
 the SCR command semantics in GTA2-RE / reG2 and validated against the sample
 scripts in a GTA2 install (`bil.scr`, `ste.scr`, `wil.scr`, `mike1e.scr`,

@@ -1721,6 +1721,36 @@ pub fn render_code(scr: &ScrFile) -> String {
             "// warning: {indent} unclosed block(s) at end of script\n"
         ));
     }
+    add_block_spacing(&out)
+}
+
+/// Insert a blank line after block terminators (`ENDIF`, `ENDWHILE`,
+/// `RETURN`) for readability, without separating nested closers or
+/// doubling blanks that are already there.
+fn add_block_spacing(text: &str) -> String {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out = String::with_capacity(text.len() + 64);
+    for (i, line) in lines.iter().enumerate() {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            // Collapse consecutive blank lines to one.
+            if out.ends_with("\n\n") || out.is_empty() {
+                continue;
+            }
+            out.push('\n');
+            continue;
+        }
+        out.push_str(line);
+        out.push('\n');
+        if matches!(trimmed, "ENDIF" | "ENDWHILE" | "RETURN") {
+            if let Some(next) = lines.get(i + 1) {
+                let next_trimmed = next.trim();
+                if !next_trimmed.is_empty() && !matches!(next_trimmed, "ENDIF" | "ENDWHILE") {
+                    out.push('\n');
+                }
+            }
+        }
+    }
     out
 }
 
@@ -2366,6 +2396,25 @@ mod tests {
                 "bonus1 = START_BONUS_CHECK (NO_ZONE, 3600, 30, 0, CHAR, NOT_EXCLUSIVE, BY_ROCKET_LAUNCHER, TANK, NO_OCCUPATION, NONE)"
             ),
             "{out}"
+        );
+    }
+
+    #[test]
+    fn blank_lines_after_blocks() {
+        let spaced = add_block_spacing(
+            "IF (x)\n  DO_NOWT\nENDIF\nSET count1 = 1\nWHILE (y)\n  DO_NOWT\nENDWHILE\nRETURN\n\nFUNCTION function2:\n",
+        );
+        // Blank after ENDIF and ENDWHILE, none between them and closers,
+        // and no doubled blank before the next FUNCTION.
+        assert!(spaced.contains("ENDIF\n\nSET count1 = 1"), "{spaced}");
+        assert!(spaced.contains("ENDWHILE\n\nRETURN"), "{spaced}");
+        assert!(spaced.contains("RETURN\n\nFUNCTION function2:"), "{spaced}");
+        assert!(!spaced.contains("\n\n\n"), "{spaced}");
+
+        let nested = add_block_spacing("WHILE (y)\n  IF (x)\n    DO_NOWT\n  ENDIF\nENDWHILE\n");
+        assert!(
+            nested.contains("ENDIF\nENDWHILE\n"),
+            "nested closers stay together:\n{nested}"
         );
     }
 
