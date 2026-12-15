@@ -502,6 +502,15 @@ fn weapon_name(idx: i16) -> String {
     name.to_string()
 }
 
+fn accuracy_name(idx: i16) -> String {
+    match idx {
+        0 => "CRAP_SHOT".to_string(),
+        1 => "NORMAL_SHOT".to_string(),
+        2 => "CRACK_SHOT".to_string(),
+        other => other.to_string(),
+    }
+}
+
 fn threat_search_name(idx: i16) -> String {
     let name = match idx {
         0 => "NO_THREATS",
@@ -1218,6 +1227,11 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
         209 => format!("STORE_CAR_MAX_SPEED ({}, {})", n1(), n2()),
         252 => format!("STORE_LAST_CHAR_PUNCHED ({}, {})", n1(), n2()),
         256 => format!("REMOVE_WEAPONS ({})", n1()),
+        238 => format!(
+            "SET_CHAR_SHOOTING_SKILL ({}, {})",
+            n1(),
+            accuracy_name(idx_at(cmd, 0x0A))
+        ),
         177 => format!("OPEN_DOOR ({})", n1()),
         178 => format!("CLOSE_DOOR ({})", n1()),
         179 => format!("MAKE_DOOR_AUTOMATIC ({})", n1()),
@@ -2142,6 +2156,25 @@ mod tests {
         ]));
         let out = render_code(&s);
         assert!(out.contains("REMOVE_WEAPONS (p1)"), "{out}");
+    }
+
+    #[test]
+    fn set_char_shooting_skill() {
+        let s = scr(seq([
+            cmd(457, 6, 2, 0, &[]),
+            cmd(2, 238, 3, 0, &[(0x08, 457), (0x0A, 2)]),
+            cmd(3, 238, 4, 0, &[(0x08, 457), (0x0A, 0)]),
+            cmd(4, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(
+            out.contains("SET_CHAR_SHOOTING_SKILL (chr1, CRACK_SHOT)"),
+            "{out}"
+        );
+        assert!(
+            out.contains("SET_CHAR_SHOOTING_SKILL (chr1, CRAP_SHOT)"),
+            "{out}"
+        );
     }
 
     #[test]
