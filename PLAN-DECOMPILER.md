@@ -56,9 +56,13 @@ followed, bringing the measured raw share to 1.1%.
 
 Conveyor decsets followed, bringing the measured raw share to 1.0%.
 
-Remaining raw families: single door declares, mission-flag declarations
-(`PASSED_FLAG`, `TOTAL_MISSIONS`, gang mission totals, `FINISH_SCORE`),
-and a few declaration structs.
+The mission-flag declarations followed (passed/secrets flags, totals,
+finish score, gang mission/death-base flags), bringing the measured raw
+share to 0.4% (37 of 9,232 lines).
+
+Remaining raw lines are scattered singles/pairs: single door declares,
+`DO_SAVE_GAME`, `DEATH_ARR_STATE`, score/arrow helpers, and a few
+declaration structs.
 
 ## Stage 3 — full command coverage
 

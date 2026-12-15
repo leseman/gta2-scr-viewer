@@ -968,6 +968,39 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
             idx_at(cmd, 0x0C)
         ),
         240 => format!("DECLARE_MISSION_FLAG ({}, {})", n1(), n2()),
+        // Mission/secrets flag declarations (SCR_TWO_PARAMS): flag commands
+        // take the counter in var1; totals take the value in var2; the
+        // finish score is a full 32-bit word at 0x08.
+        343 => format!("DECLARE_FINISH_SCORE ({})", val32(cmd, 0x08)),
+        344 => format!("DECLARE_TOTAL_MISSIONS ({})", val16(cmd, 0x0A)),
+        345 => format!("DECLARE_TOTAL_SECRETS ({})", val16(cmd, 0x0A)),
+        346 => format!("DECLARE_MISSIONS_PASSED_FLAG ({})", n1()),
+        347 => format!("DECLARE_GANG_ONE_MISSIONS_PASSED_FLAG ({})", n1()),
+        348 => format!("DECLARE_GANG_TWO_MISSIONS_PASSED_FLAG ({})", n1()),
+        349 => format!("DECLARE_GANG_THREE_MISSIONS_PASSED_FLAG ({})", n1()),
+        386 => format!("DECLARE_GANG_ONE_MISSIONS_TOTAL ({})", val16(cmd, 0x0A)),
+        387 => format!("DECLARE_GANG_TWO_MISSIONS_TOTAL ({})", val16(cmd, 0x0A)),
+        388 => format!("DECLARE_GANG_THREE_MISSIONS_TOTAL ({})", val16(cmd, 0x0A)),
+        389 => format!("DECLARE_SECRETS_PASSED_FLAG ({})", n1()),
+        390 => format!("DECLARE_SECRETS_FAILED_FLAG ({})", n1()),
+        429 => format!("DECLARE_GANG_ONE_MISSION_FLAG ({}, {})", n1(), n2()),
+        430 => format!("DECLARE_GANG_TWO_MISSION_FLAG ({}, {})", n1(), n2()),
+        431 => format!("DECLARE_GANG_THREE_MISSION_FLAG ({}, {})", n1(), n2()),
+        435 => format!(
+            "DECLARE_GANG_ONE_DEATH_BASE_BRIEF ({}, {})",
+            n1(),
+            idx_at(cmd, 0x0C)
+        ),
+        436 => format!(
+            "DECLARE_GANG_TWO_DEATH_BASE_BRIEF ({}, {})",
+            n1(),
+            idx_at(cmd, 0x0C)
+        ),
+        437 => format!(
+            "DECLARE_GANG_THREE_DEATH_BASE_BRIEF ({}, {})",
+            n1(),
+            idx_at(cmd, 0x0C)
+        ),
         262 => format!(
             "CHANGE_GANG_CHAR_RESPECT ({}, {}, {})",
             string_ref(scr, idx_at(cmd, 0x08)),
@@ -1800,6 +1833,37 @@ mod tests {
         let out = render_code(&s);
         assert!(
             out.contains("CONVEYOR conv1 = (167.500, 39.500, 3.0) (5.0, 1.0) -1 0"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn mission_flag_declarations() {
+        let s = scr(seq([
+            cmd(10, 276, 11, 0, &[]),
+            cmd(11, 346, 12, 0, &[(0x08, 10)]),
+            // 5000000 as two words, matching bil.scr's finish score.
+            cmd(12, 343, 13, 0, &[(0x08, 19264), (0x0A, 76)]),
+            cmd(13, 344, 14, 0, &[(0x0A, 22)]),
+            cmd(14, 389, 15, 0, &[(0x08, 10)]),
+            cmd(15, 386, 16, 0, &[(0x0A, 7)]),
+            cmd(16, 429, 17, 0, &[(0x08, 10), (0x0A, 10)]),
+            cmd(17, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(
+            out.contains("DECLARE_MISSIONS_PASSED_FLAG (savecount1)"),
+            "{out}"
+        );
+        assert!(out.contains("DECLARE_FINISH_SCORE (5000000)"), "{out}");
+        assert!(out.contains("DECLARE_TOTAL_MISSIONS (22)"), "{out}");
+        assert!(
+            out.contains("DECLARE_SECRETS_PASSED_FLAG (savecount1)"),
+            "{out}"
+        );
+        assert!(out.contains("DECLARE_GANG_ONE_MISSIONS_TOTAL (7)"), "{out}");
+        assert!(
+            out.contains("DECLARE_GANG_ONE_MISSION_FLAG (savecount1, savecount1)"),
             "{out}"
         );
     }
