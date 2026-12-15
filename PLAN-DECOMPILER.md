@@ -62,8 +62,9 @@ share to 0.4% (37 of 9,232 lines).
 
 Door declares (single + double), `PERFORM_SAVE_GAME`/`SAVE_GAME`,
 `SET_DEATHARREST_STATE`, level-end arrows, the `STORE_*` getters,
-`REMOVE_WEAPONS`, and `SET_CHAR_SHOOTING_SKILL` followed; 15 raw lines
-remain, all scattered singles/pairs of simple one/two-parameter commands.
+`REMOVE_WEAPONS`, and `SET_CHAR_SHOOTING_SKILL` followed; 12 raw lines
+remain, all scattered pairs of simple one/two-parameter commands
+(crane enable/disable, empty station, char-do-nothing, bonus3, car lock).
 
 ## Stage 3 — full command coverage
 

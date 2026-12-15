@@ -959,6 +959,16 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
             }
             text
         }
+        400 => format!(
+            "SET_ENTER_CONTROL_STATUS ({}, {})",
+            n1(),
+            onoff16(cmd, 0x0A)
+        ),
+        408 => format!(
+            "SET_FAVOURITE_MODEL ({}, {})",
+            n1(),
+            car_name(idx_at(cmd, 0x0C))
+        ),
         401 => format!("BONUS {}", self_name()),
         413 => format!("ONSCREEN_COUNTER {}", self_name()),
         // Counter assignments and arithmetic (manual "Counters" section).
@@ -1068,6 +1078,8 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
                 (info >> 2) & 0x3F
             )
         }
+        173 => format!("SET_CAR_NO_COLLIDE ({})", n1()),
+        229 => format!("STOP_PHONE ({})", n1()),
         230 => format!(
             "DECLARE_DOOR_INFO ({}, {}, {})",
             idx_at(cmd, 0x08),
@@ -2175,6 +2187,25 @@ mod tests {
             out.contains("SET_CHAR_SHOOTING_SKILL (chr1, CRAP_SHOT)"),
             "{out}"
         );
+    }
+
+    #[test]
+    fn singles_fav_nocollide_stopphone() {
+        let s = scr(seq([
+            cmd(459, 6, 2, 0, &[]),
+            cmd(165, 9, 3, 0, &[]),
+            cmd(266, 14, 4, 0, &[]),
+            cmd(2, 408, 3, 0, &[(0x08, 459), (0x0C, 70)]),
+            cmd(3, 173, 4, 0, &[(0x08, 165)]),
+            cmd(4, 229, 5, 0, &[(0x08, 266)]),
+            cmd(5, 400, 6, 0, &[(0x08, 459), (0x0A, 1)]),
+            cmd(6, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(out.contains("SET_FAVOURITE_MODEL (chr1, VTYPE)"), "{out}");
+        assert!(out.contains("SET_ENTER_CONTROL_STATUS (chr1, ON)"), "{out}");
+        assert!(out.contains("SET_CAR_NO_COLLIDE (auto1)"), "{out}");
+        assert!(out.contains("STOP_PHONE (obj1)"), "{out}");
     }
 
     #[test]
