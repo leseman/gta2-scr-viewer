@@ -1217,6 +1217,7 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
         207 => format!("STORE_CHAR_CAR_CURRENT_SPEED ({}, {})", n1(), n2()),
         209 => format!("STORE_CAR_MAX_SPEED ({}, {})", n1(), n2()),
         252 => format!("STORE_LAST_CHAR_PUNCHED ({}, {})", n1(), n2()),
+        256 => format!("REMOVE_WEAPONS ({})", n1()),
         177 => format!("OPEN_DOOR ({})", n1()),
         178 => format!("CLOSE_DOOR ({})", n1()),
         179 => format!("MAKE_DOOR_AUTOMATIC ({})", n1()),
@@ -2130,6 +2131,17 @@ mod tests {
         let out = render_code(&s);
         assert!(out.contains("STORE_SCORE (p1, savecount1)"), "{out}");
         assert!(out.contains("STORE_MULTIPLIER (p1, savecount1)"), "{out}");
+    }
+
+    #[test]
+    fn remove_weapons() {
+        let s = scr(seq([
+            cmd(1, 5, 2, 0, &[]),
+            cmd(2, 256, 3, 0, &[(0x08, 1)]),
+            cmd(3, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(out.contains("REMOVE_WEAPONS (p1)"), "{out}");
     }
 
     #[test]

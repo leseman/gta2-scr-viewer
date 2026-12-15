@@ -61,9 +61,9 @@ finish score, gang mission/death-base flags), bringing the measured raw
 share to 0.4% (37 of 9,232 lines).
 
 Door declares (single + double), `PERFORM_SAVE_GAME`/`SAVE_GAME`,
-`SET_DEATHARREST_STATE`, level-end arrows, and the `STORE_*` getters
-followed; 21 raw lines remain, all scattered singles/pairs of simple
-one/two-parameter commands.
+`SET_DEATHARREST_STATE`, level-end arrows, the `STORE_*` getters, and
+`REMOVE_WEAPONS` followed; 18 raw lines remain, all scattered
+singles/pairs of simple one/two-parameter commands.
 
 ## Stage 3 — full command coverage
 
