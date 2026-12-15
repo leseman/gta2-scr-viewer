@@ -48,10 +48,12 @@ the measured raw share to 1.9%.
 `LIGHT_DECSET2` (and the other light forms) plus `DO_EASY_PHONE_TEMPLATE` /
 `DO_PHONE_TEMPLATE` followed, bringing the measured raw share to 1.5%.
 
+`DECLARE_CARLIST`, `SET_DIR_OF_TVVAN`, and `SUPPRESS_MODEL` followed,
+bringing the measured raw share to 1.3%.
+
 Remaining raw families: conveyor decsets, gang density ratios
-(`SET_CAR_DENSITY` etc.), `DECLARE_CARLIST`, `SET_DIR_OF_TVVAN`,
-`SUPPRESS_MODEL`, single door declares, mission-flag declarations, and a
-few declaration structs.
+(`SET_CAR_DENSITY` etc.), single door declares, mission-flag declarations,
+and a few declaration structs.
 
 ## Stage 3 — full command coverage
 
