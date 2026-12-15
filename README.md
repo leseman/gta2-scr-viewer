@@ -1,0 +1,58 @@
+# GTA2 SCR Viewer
+
+A standalone, read-only desktop viewer for **Grand Theft Auto 2** mission
+script (`.SCR`) files. It shows the script's base-pointer table, string table,
+and a human-readable listing of every command decoded from the binary file.
+
+The first supported test file is `Documents/GTA2/data/bil.scr`.
+
+## Build and run
+
+```sh
+cargo build --release
+cp target/release/gta-scr-viewer ./gta-scr-viewer
+./gta-scr-viewer                       # opens the file picker
+./gta-scr-viewer path/to/mission.scr   # loads a file at startup
+```
+
+A prebuilt release binary is included in the project root as `gta-scr-viewer`.
+
+To print a decoded listing without opening the GUI:
+
+```sh
+./gta-scr-viewer --dump path/to/mission.scr
+```
+
+## What is shown
+
+- **Base pointers:** the 6000-entry table of command offsets, with opcode names.
+- **String table:** string IDs, zone/type, and text.
+- **Commands:** each command's base-pointer index, opcode, decoded arguments,
+  return value, next-command pointer, and raw bytes.
+
+The decoder uses command layouts from GTA2-RE / reG2 (`ScriptThread.hpp` and
+`ScriptManager.hpp`). Unknown or unusual commands fall back to a signed 16-bit
+word dump, so no data is hidden.
+
+## Format
+
+A GTA2 `.SCR` file contains:
+
+```text
+u16 base_pointers[6000]  // offsets into script_data
+u8  script_data[65536]
+u16 string_table_size
+u8  strings[5118]
+```
+
+Commands start with `SCR_CMD_HEADER { s16 cmd_this, u16 type, s16 cmd_next,
+s16 return_value }`. `cmd_this` and `cmd_next` are indices into the base-pointer
+table.
+
+## Security
+
+Run `cargo audit` to check dependencies for known vulnerabilities.
+
+## License
+
+MIT — see `LICENSE`.

@@ -1,0 +1,16 @@
+/target/
+/backups/
+.DS_Store
+/data/
+*.scr
+*.SCR
+*.gmp
+*.GMP
+*.sty
+*.STY
+*.gxt
+*.GXT
+*.mis
+*.MIS
+.idea/
+.vscode/

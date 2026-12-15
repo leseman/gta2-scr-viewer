@@ -1,0 +1,50 @@
+mod app;
+mod decode;
+mod opcodes;
+mod scr;
+
+use std::path::PathBuf;
+
+fn main() -> eframe::Result {
+    let mut args = std::env::args_os().skip(1);
+    let dump = std::env::args_os().any(|a| a == "--dump" || a == "-d");
+    let initial_path = args.find(|a| a != "--dump" && a != "-d").map(PathBuf::from);
+
+    if dump {
+        match initial_path {
+            Some(path) => match std::fs::read(&path) {
+                Ok(data) => match scr::ScrFile::parse(&data) {
+                    Ok(script) => {
+                        print!("{}", decode::render_script(&script));
+                        return Ok(());
+                    }
+                    Err(e) => {
+                        eprintln!("Failed to parse {}: {}", path.display(), e);
+                        std::process::exit(1);
+                    }
+                },
+                Err(e) => {
+                    eprintln!("Failed to read {}: {}", path.display(), e);
+                    std::process::exit(1);
+                }
+            },
+            None => {
+                eprintln!("Usage: gta-scr-viewer --dump <file.scr>");
+                std::process::exit(1);
+            }
+        }
+    }
+
+    let options = eframe::NativeOptions {
+        viewport: eframe::egui::ViewportBuilder::default()
+            .with_inner_size([1200.0, 800.0])
+            .with_min_inner_size([800.0, 500.0]),
+        ..Default::default()
+    };
+
+    eframe::run_native(
+        "GTA2 SCR Viewer",
+        options,
+        Box::new(move |_cc| Ok(Box::new(app::App::new(initial_path)))),
+    )
+}

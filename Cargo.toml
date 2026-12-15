@@ -1,0 +1,14 @@
+[package]
+name = "gta-scr-viewer"
+version = "0.1.0"
+edition = "2021"
+description = "A read-only viewer for Grand Theft Auto 2 .SCR mission script files"
+license = "MIT"
+publish = false
+
+[dependencies]
+eframe = "0.38"
+rfd = "0.18"
+
+[profile.release]
+opt-level = 2
