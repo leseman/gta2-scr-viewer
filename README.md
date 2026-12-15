@@ -15,7 +15,9 @@ cp target/release/gta-scr-viewer ./gta-scr-viewer
 ./gta-scr-viewer path/to/mission.scr   # loads a file at startup
 ```
 
-A prebuilt release binary is included in the project root as `gta-scr-viewer`.
+Prebuilt binaries for macOS (arm64/x86_64), Linux, and Windows are published
+with each GitHub Release (tag `v<version>` matching `Cargo.toml`); the file
+in the project root during development is a local build and is git-ignored.
 
 To print a decoded listing without opening the GUI:
 
