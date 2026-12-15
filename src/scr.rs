@@ -15,6 +15,10 @@ pub const BASE_POINTERS: usize = 6000;
 pub const SCRIPT_DATA_OFFSET: usize = BASE_POINTERS * 2;
 pub const SCRIPT_DATA_LEN: usize = 65536;
 pub const STRING_TABLE_LEN: usize = 5118;
+/// Mission scripts carry 1536 pointers after an 8-byte header
+/// (base_ptr_idx, start_cmd, data_len) — see `ScriptManager::LoadMissionScript`.
+pub const MISSION_POINTERS: usize = 1536;
+pub const MISSION_HEADER_LEN: usize = 8 + MISSION_POINTERS * 2;
 
 #[derive(Debug, Clone)]
 pub struct ScrFile {
@@ -49,14 +53,21 @@ pub struct StringEntry {
 
 impl ScrFile {
     pub fn parse(data: &[u8]) -> Result<Self, String> {
-        let min_len = SCRIPT_DATA_OFFSET + SCRIPT_DATA_LEN + 2 + STRING_TABLE_LEN;
-        if data.len() < min_len {
-            return Err(format!(
-                "File too small for a GTA2 SCR: {} bytes (expected at least {})",
+        let base_len = SCRIPT_DATA_OFFSET + SCRIPT_DATA_LEN + 2 + STRING_TABLE_LEN;
+        if data.len() >= base_len {
+            Self::parse_base(data)
+        } else if data.len() > MISSION_HEADER_LEN {
+            Self::parse_mission(data)
+        } else {
+            Err(format!(
+                "File too small for a GTA2 SCR: {} bytes (expected at least {} for a base script, or a mission script header)",
                 data.len(),
-                min_len
-            ));
+                base_len
+            ))
         }
+    }
+
+    fn parse_base(data: &[u8]) -> Result<Self, String> {
         let mut base_pointers = Vec::with_capacity(BASE_POINTERS);
         for i in 0..BASE_POINTERS {
             let v = u16::from_le_bytes([data[i * 2], data[i * 2 + 1]]);
@@ -77,6 +88,64 @@ impl ScrFile {
             string_table_size,
             commands,
             strings,
+            warnings,
+        })
+    }
+
+    /// Parse a mission script (the smaller per-mission `.scr` files).
+    ///
+    /// Layout (from `ScriptManager::LoadMissionScript`):
+    /// `u16 base_ptr_idx, u16 start_cmd, u32 data_len,
+    ///  u16 pointers[1536], u8 script_data[data_len]`.
+    /// Pointer entries are absolute offsets into the *combined* script
+    /// data (base script first), and command headers use combined
+    /// indices. To reuse the base-script machinery unchanged, we keep
+    /// the combined numbering and prefix the mission data with zeros up
+    /// to the first pointer's offset (the base script's size). Mission
+    /// files have no string table of their own — in game, strings come
+    /// from the base script — so string lookups fall back to `#id`.
+    fn parse_mission(data: &[u8]) -> Result<Self, String> {
+        let base_ptr_idx = u16::from_le_bytes([data[0], data[1]]) as usize;
+        let data_len = u32::from_le_bytes([data[4], data[5], data[6], data[7]]) as usize;
+        let mut entries = Vec::with_capacity(MISSION_POINTERS);
+        for i in 0..MISSION_POINTERS {
+            let off = 8 + i * 2;
+            entries.push(u16::from_le_bytes([data[off], data[off + 1]]));
+        }
+        let prefix_len = entries
+            .iter()
+            .copied()
+            .filter(|&e| e != 0)
+            .min()
+            .unwrap_or(0) as usize;
+        let avail = data.len() - MISSION_HEADER_LEN;
+        let take = data_len.min(avail);
+        let mut warnings = Vec::new();
+        if take < data_len {
+            warnings.push(format!(
+                "Mission script data truncated: header says {data_len} bytes, file has {avail}"
+            ));
+        }
+        let mut script_data = vec![0u8; prefix_len];
+        script_data.extend_from_slice(&data[MISSION_HEADER_LEN..MISSION_HEADER_LEN + take]);
+
+        let mut base_pointers = vec![0u16; BASE_POINTERS];
+        for (i, &entry) in entries.iter().enumerate() {
+            let idx = base_ptr_idx + i;
+            if idx < BASE_POINTERS {
+                base_pointers[idx] = entry;
+            }
+        }
+        let commands = collect_commands(&base_pointers, &script_data, &mut warnings);
+        if commands.is_empty() {
+            return Err("No commands found in mission script data.".to_string());
+        }
+        Ok(Self {
+            base_pointers,
+            script_data,
+            string_table_size: 0,
+            commands,
+            strings: Vec::new(),
             warnings,
         })
     }
@@ -228,5 +297,60 @@ pub fn fmt_fix(v: f32) -> String {
         format!("{:.1}", v)
     } else {
         format!("{:.3}", v)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn mission_file() -> Vec<u8> {
+        // Two commands at local offsets 0 and 12, placed at absolute
+        // offset 100 in the combined script data, indices starting at 10.
+        let mut mission_data = Vec::new();
+        let mut cmd_a = vec![0u8; 12];
+        cmd_a[0..2].copy_from_slice(&10i16.to_le_bytes());
+        cmd_a[2..4].copy_from_slice(&6u16.to_le_bytes()); // CHAR_DEC
+        cmd_a[4..6].copy_from_slice(&11i16.to_le_bytes());
+        cmd_a[6..8].copy_from_slice(&1i16.to_le_bytes());
+        mission_data.extend_from_slice(&cmd_a);
+        let mut cmd_b = vec![0u8; 12];
+        cmd_b[0..2].copy_from_slice(&11i16.to_le_bytes());
+        cmd_b[2..4].copy_from_slice(&272u16.to_le_bytes()); // MISSIONSTART
+        cmd_b[4..6].copy_from_slice(&(-1i16).to_le_bytes());
+        mission_data.extend_from_slice(&cmd_b);
+
+        let mut file = Vec::new();
+        file.extend_from_slice(&10u16.to_le_bytes()); // base_ptr_idx
+        file.extend_from_slice(&11u16.to_le_bytes()); // start_cmd
+        file.extend_from_slice(&(mission_data.len() as u32).to_le_bytes());
+        for i in 0..MISSION_POINTERS {
+            let entry: u16 = match i {
+                0 => 100,
+                1 => 112,
+                _ => 0,
+            };
+            file.extend_from_slice(&entry.to_le_bytes());
+        }
+        file.extend_from_slice(&mission_data);
+        file
+    }
+
+    #[test]
+    fn parses_mission_script() {
+        let scr = ScrFile::parse(&mission_file()).expect("mission script parses");
+        assert_eq!(scr.commands.len(), 2);
+        assert_eq!(scr.commands[0].cmd_this, 10);
+        assert_eq!(scr.commands[0].cmd_type, 6);
+        assert_eq!(scr.commands[0].cmd_next, 11);
+        assert_eq!(scr.commands[1].cmd_this, 11);
+        assert_eq!(scr.commands[1].cmd_type, 272);
+        assert_eq!(scr.base_pointers[10], 100);
+        assert!(scr.strings.is_empty());
+    }
+
+    #[test]
+    fn rejects_tiny_files() {
+        assert!(ScrFile::parse(&[0u8; 100]).is_err());
     }
 }

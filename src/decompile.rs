@@ -767,6 +767,53 @@ fn bool_text(scr: &ScrFile, cmd: &Command, names: &Names) -> Option<String> {
         324 => format!("IS_CHAR_ON_FIRE({})", n1()),
         356 => format!("IS_ITEM_ACCURATELY_ONSCREEN({})", n1()),
         409 => format!("IS_GROUP_IN_AREA({}, {})", n1(), rect_args(cmd)),
+        355 => format!("HAS_CHAR_BEEN_ARRESTED({})", n1()),
+        362 => format!(
+            "CHECK_OBJ_MODEL({}, {})",
+            n1(),
+            object_name(idx_at(cmd, 0x0C))
+        ),
+        367 => format!(
+            "LOCATE_ANOTHER_CHARACTER_ON_FOOT({}, {}, {}, {})",
+            n1(),
+            n2(),
+            fix_at(cmd, 0x0C),
+            fix_at(cmd, 0x10)
+        ),
+        381 => format!(
+            "LOCATE_ANOTHER_CHARACTER_BY_CAR({}, {}, {}, {})",
+            n1(),
+            n2(),
+            fix_at(cmd, 0x0C),
+            fix_at(cmd, 0x10)
+        ),
+        382 => format!(
+            "LOCATE_ANOTHER_CHARACTER_ANY_MEANS({}, {}, {}, {})",
+            n1(),
+            n2(),
+            fix_at(cmd, 0x0C),
+            fix_at(cmd, 0x10)
+        ),
+        188 => format!("GET_CAR_INFO_FROM_CRANE({}, {})", n1(), n2()),
+        243 => format!("IS_CHAR_PRESSING_HORN({})", n1()),
+        254 => format!("IS_GROUP_IN_CAR({})", n1()),
+        284 => format!("IS_POINT_ONSCREEN({})", pos3(cmd, 0x08)),
+        305 => format!("IS_CARBOMB_ACTIVE({})", n1()),
+        358 => format!(
+            "CHECK_WEAPON_TYPE_HIT_CAR({}, {})",
+            n1(),
+            killed_by_name(idx_at(cmd, 0x0C))
+        ),
+        417 => format!("ARE_EMERG_LIGHTS_ON({})", n1()),
+        420 => format!(
+            "CHECK_CHAR_CURR_WEAPON({}, {})",
+            n1(),
+            weapon_name(idx_at(cmd, 0x0C))
+        ),
+        264 => format!("CHECK_CHAR_BEEN_PUNCHED_BY({}, {})", n1(), n2()),
+        267 => format!("IS_CAR_CRUSHED({})", n1()),
+        366 => format!("CHECK_ANY_WEAPON_TYPE_HIT_CAR({})", n1()),
+        369 => format!("IS_BUS_FULL({})", n1()),
         449 => format!("IS_CHARACTER_MOTHER_FAT({})", n1()),
         _ => return None,
     };
@@ -1330,6 +1377,133 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
                     lastparams
                 )
             }
+            142 => format!("EXPLODE ({})", pos3(cmd, 0x08)),
+            143 => format!(
+                "EXPLODE_WALL ({}) {}",
+                pos3(cmd, 0x08),
+                face_name(read_u8(&cmd.bytes, 0x14).unwrap_or(0))
+            ),
+            153 => format!("ADD_GROUP_TO_CHARACTER ({}, {})", n1(), idx_at(cmd, 0x0A)),
+            163 => format!("CLEAR_WANTED_LEVEL ({})", n1()),
+            205 => format!("ADD_PATROL_POINT ({}, {})", n1(), pos3(cmd, 0x0C)),
+            245 => format!("SET_PHONE_DEAD ({})", n1()),
+            258 => format!(
+                "ADD_CHAR_TO_GANG ({}, {})",
+                n1(),
+                string_ref(scr, idx_at(cmd, 0x0A))
+            ),
+            307 => format!("SET_CHAR_MAX_DRIVESPEED ({}, {})", n1(), fix_at(cmd, 0x0C)),
+            393 => format!(
+                "CHANGE_GANG_CHAR_RESPECT_AND_UPDATE ({}, {}, {})",
+                string_ref(scr, idx_at(cmd, 0x08)),
+                n3(),
+                val16(cmd, 0x0A)
+            ),
+            398 => format!("EXPLODE_LARGE ({})", n1()),
+            399 => format!("EXPLODE_LARGE ({})", pos3(cmd, 0x08)),
+            403 => format!("EXPLODE_SMALL ({})", n1()),
+            404 => format!("EXPLODE_SMALL ({})", pos3(cmd, 0x08)),
+            405 => format!("EXPLODE_NO_RING ({})", n1()),
+            406 => format!("EXPLODE_NO_RING ({})", pos3(cmd, 0x08)),
+            444 => format!("FORCE_CLEANUP ({})", n1()),
+            128 => format!("STORE_CAR_CHARACTER_IS_IN ({}, {})", n1(), n2()),
+            236 => format!("REMOVE_CHAR_FROM_GROUP ({}, {})", n1(), n2()),
+            253 => format!("KILL_ALL_PASSENGERS ({})", n1()),
+            259 => format!("MAKE_NEW_LEADER_OF_GROUP ({}, {})", n1(), n2()),
+            260 => format!("PARK ({}, {})", n1(), n2()),
+            265 => format!("UPDATE_DOOR_TARGET ({}, {})", n1(), n2()),
+            330 => format!(
+                "{} = CREATE_CHAR_INSIDE_CAR ({}) {} {} END",
+                n1(),
+                names.var(idx_at(cmd, 0x10)),
+                val16(cmd, 0x0C),
+                occupation_name(idx_at(cmd, 0x0E))
+            ),
+            359 => format!(
+                "SET_GROUP_TYPE ({}, {})",
+                n1(),
+                match idx_at(cmd, 0x0C) {
+                    0 => "EMPTY".to_string(),
+                    1 => "CHAIN".to_string(),
+                    2 => "MOB".to_string(),
+                    other => other.to_string(),
+                }
+            ),
+            364 => format!(
+                "SET_CHAR_GRAPHIC_TYPE ({}, {}, {})",
+                n1(),
+                match idx_at(cmd, 0x0C) {
+                    0 => "DUMMY_GRAPHIC".to_string(),
+                    1 => "GANG_GRAPHIC".to_string(),
+                    2 => "EMERG_GRAPHIC".to_string(),
+                    other => other.to_string(),
+                },
+                val16(cmd, 0x0A)
+            ),
+            365 => format!("MAKE_ALL_CHARS_MUGGERS ({})", onoff16(cmd, 0x0A)),
+            402 => format!("STORE_BONUS_COUNT ({}, {})", n1(), n2()),
+            419 => format!("DESTROY_GROUP ({})", n1()),
+            171 => format!("ORDER_CHAR_TO_BACKDOOR ({}, {})", n1(), n2()),
+            184 => format!(
+                "LOWER_LEVEL ({}, {}) ({}, {})",
+                read_u8(&cmd.bytes, 0x08).unwrap_or(0),
+                read_u8(&cmd.bytes, 0x09).unwrap_or(0),
+                read_u8(&cmd.bytes, 0x0A).unwrap_or(0),
+                read_u8(&cmd.bytes, 0x0B).unwrap_or(0)
+            ),
+            235 => format!("ADD_EXISTING_CHAR_TO_GROUP ({}, {})", n1(), n2()),
+            271 => format!("TAKE_REMOTE_CONTROL_OF_CAR ({}, {})", n1(), n2()),
+            306 => format!(
+                "SET_CHAR_DRIVE_AGGRESSION ({}, {})",
+                n1(),
+                onoff16(cmd, 0x0A)
+            ),
+            315 => format!(
+                "SET_CHAR_OBJECTIVE ({}, {}, {}, {}, {})",
+                n1(),
+                objective_name(val16(cmd, 0x0A)),
+                names.var(idx_at(cmd, 0x0C)),
+                idx_at(cmd, 0x0E),
+                fix_at(cmd, 0x10)
+            ),
+            363 => format!("SET_CHAR_INVINCIBLE ({}, {})", n1(), onoff16(cmd, 0x0A)),
+            410 => format!(
+                "SET_CHAR_OCCUPATION ({}, {})",
+                n1(),
+                occupation_name(idx_at(cmd, 0x0C))
+            ),
+            442 => format!(
+                "SET_RECYCLE_MODEL_WANTED ({})",
+                if idx_at(cmd, 0x0A) < 0 {
+                    "NONE".to_string()
+                } else {
+                    car_name(idx_at(cmd, 0x0A))
+                }
+            ),
+            167 => format!("ORDER_CHAR_TO_DRIVE_CAR ({}, {})", n1(), n2()),
+            175 => format!("MAKE_CAR_DRIVE_AWAY ({})", n1()),
+            299 => format!("SETUP_MODELCHECK_DESTROY ({})", car_name(idx_at(cmd, 0x08))),
+            361 => format!("SET_CAR_EMERG_LIGHTS ({}, {})", n1(), onoff16(cmd, 0x0A)),
+            370 => format!(
+                "STOP_CHARS_GETTING_OFF_BUS ({}, {})",
+                n1(),
+                onoff16(cmd, 0x0A)
+            ),
+            371 => format!("KILL_CHAR ({})", n1()),
+            407 => format!("SET_ALL_CONTROLS_STATUS ({}, {})", n1(), onoff16(cmd, 0x0A)),
+            418 => format!("CHANGE_POLICE_LEVEL ({})", idx_at(cmd, 0x0A)),
+            421 => format!(
+                "ALTER_WANTED_LEVEL_NO_DROP ({}, {})",
+                n1(),
+                idx_at(cmd, 0x0A)
+            ),
+            166 => format!("ORDER_DRIVER_OUT_CAR ({})", n1()),
+            237 => format!(
+                "SET_MIN_MEMBERS_BEFORE_GROUP_SPLITS ({}, {})",
+                n1(),
+                idx_at(cmd, 0x0A)
+            ),
+            368 => format!("STOP_CHAR_DRIVING ({})", n1()),
             282 => format!("ADD_MULTIPLIER ({}, {})", n1(), idx_at(cmd, 0x0A)),
             360 => format!("MAKE_CHAR_DO_NOTHING ({})", n1()),
             283 => format!(
@@ -2623,6 +2797,119 @@ mod tests {
             "{out}"
         );
         assert!(out.contains("THREAD_TRIGGER trigger4\n"), "{out}");
+    }
+
+    #[test]
+    fn mission_frequency_batch() {
+        let s = scr(seq([
+            cmd(50, 14, 51, 0, &[]),
+            // CHECK_OBJ_MODEL (50, 282) in an IF.
+            cmd(1, 362, 3, 0, &[(0x08, 50), (0x0C, 282)]),
+            cmd(2, 444, 4, 0, &[(0x08, 50)]),
+            if_jump(3, 2, 0, 0, 4),
+            cmd(4, 205, 5, 0, &[(0x08, 50)]),
+            // EXPLODE_NO_RING2 at (2.0, 3.0, 4.0) as Fix16 i32s.
+            cmd(5, 406, 6, 0, &[(0x08, 32768), (0x0C, 49152), (0x12, 1)]),
+            cmd(6, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(
+            out.contains("IF (CHECK_OBJ_MODEL(obj1, POWERGEN_DEAD))"),
+            "{out}"
+        );
+        assert!(out.contains("FORCE_CLEANUP (obj1)"), "{out}");
+        assert!(
+            out.contains("ADD_PATROL_POINT (obj1, 0.0, 0.0, 0.0)"),
+            "{out}"
+        );
+        assert!(out.contains("EXPLODE_NO_RING (2.0, 3.0, 4.0)"), "{out}");
+    }
+
+    #[test]
+    fn mission_batch_two() {
+        let s = scr(seq([
+            cmd(50, 6, 51, 0, &[]),
+            cmd(1, 355, 3, 0, &[(0x08, 50)]),
+            cmd(2, 364, 4, 0, &[(0x08, 50), (0x0A, 7), (0x0C, 1)]),
+            if_jump(3, 2, 0, 0, 4),
+            cmd(
+                4,
+                330,
+                5,
+                0,
+                &[(0x08, 50), (0x0C, 0), (0x0E, 51), (0x10, 50)],
+            ),
+            cmd(5, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(out.contains("IF (HAS_CHAR_BEEN_ARRESTED(chr1))"), "{out}");
+        assert!(
+            out.contains("SET_CHAR_GRAPHIC_TYPE (chr1, GANG_GRAPHIC, 7)"),
+            "{out}"
+        );
+        assert!(
+            out.contains("chr1 = CREATE_CHAR_INSIDE_CAR (chr1) 0 NO_OCCUPATION END"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn mission_batch_three() {
+        let s = scr(seq([
+            cmd(50, 6, 51, 0, &[]),
+            cmd(1, 188, 3, 0, &[(0x08, 50), (0x0A, 50)]),
+            cmd(2, 306, 4, 0, &[(0x08, 50), (0x0A, 1)]),
+            if_jump(3, 2, 0, 0, 4),
+            cmd(4, 315, 5, 0, &[(0x08, 50), (0x0A, 56), (0x0C, 51)]),
+            cmd(5, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(
+            out.contains("IF (GET_CAR_INFO_FROM_CRANE(chr1, chr1))"),
+            "{out}"
+        );
+        assert!(
+            out.contains("SET_CHAR_DRIVE_AGGRESSION (chr1, ON)"),
+            "{out}"
+        );
+        assert!(
+            out.contains("SET_CHAR_OBJECTIVE (chr1, FOLLOW_CAR_ON_FOOT_WITH_OFFSET, #51, 0, 0.0)"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn mission_batch_four() {
+        let s = scr(seq([
+            cmd(50, 6, 51, 0, &[]),
+            cmd(1, 369, 3, 0, &[(0x08, 50)]),
+            cmd(2, 407, 4, 0, &[(0x08, 50), (0x0A, 0)]),
+            if_jump(3, 2, 0, 0, 4),
+            cmd(4, 299, 5, 0, &[(0x08, 54)]),
+            cmd(5, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(out.contains("IF (IS_BUS_FULL(chr1))"), "{out}");
+        assert!(out.contains("SET_ALL_CONTROLS_STATUS (chr1, OFF)"), "{out}");
+        assert!(out.contains("SETUP_MODELCHECK_DESTROY (TANK)"), "{out}");
+    }
+
+    #[test]
+    fn final_singles() {
+        let s = scr(seq([
+            cmd(50, 6, 51, 0, &[]),
+            cmd(1, 166, 2, 0, &[(0x08, 50)]),
+            cmd(2, 368, 3, 0, &[(0x08, 50)]),
+            cmd(3, 237, 4, 0, &[(0x08, 50), (0x0A, 3)]),
+            cmd(4, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(out.contains("ORDER_DRIVER_OUT_CAR (chr1)"), "{out}");
+        assert!(out.contains("STOP_CHAR_DRIVING (chr1)"), "{out}");
+        assert!(
+            out.contains("SET_MIN_MEMBERS_BEFORE_GROUP_SPLITS (chr1, 3)"),
+            "{out}"
+        );
     }
 
     #[test]

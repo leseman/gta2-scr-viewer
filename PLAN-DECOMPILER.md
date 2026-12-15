@@ -70,9 +70,11 @@ Measured raw share across the 18 sample base scripts: **0 of 9,232 lines**.
 All command families occurring in the 18 sample base scripts now decode to
 named syntax (0 raw fallback lines). Remaining possible work:
 
-- Mission scripts: the per-mission `.scr` files in a GTA2 install use the
-  smaller mission format and normally run combined with a base script; the
-  viewer does not parse those yet.
+- Mission scripts: done — the smaller per-mission `.scr` files now open
+  standalone (combined pointer numbering preserved; references to
+  base-script variables/strings stay numeric, since those live in the base
+  script). Loading a mission *with* its base script to resolve those names
+  is possible future work.
 - Enum names for object/sound model IDs (done since: `OBJ_DATA`,
   `CREATE_OBJ`, generator and parked-car declarations, and sound
   declarations now print model names such as `GREEN_PHONE`, `BIN`,

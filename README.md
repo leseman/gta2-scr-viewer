@@ -39,8 +39,9 @@ Generated variable names (assigned from declaration commands, e.g. `count1`,
 frequent command families (counter assignments/arithmetic, generator/door/
 score calls, threat and objective setters, common boolean checks, basic
 declarations/creations) were added in stages 2–3: raw `args[...]` fallbacks
-dropped from 36.8% to zero across the 18 sample GTA2 base scripts (9,232
-decompiled lines). Remaining commands keep their compact decoded form. The decompiled view is
+dropped from 36.8% to zero across all 87 sample scripts — the 18 base
+scripts plus the 69 smaller per-mission scripts, which the viewer also
+opens (standalone; references to base-script variables stay numeric). The decompiled view is
 syntax-coloured (keywords, commands, variables, values, comments in a dark
 editor palette) and separates blocks with blank lines after `ENDIF`,
 `ENDWHILE`, and function `RETURN`s. See
@@ -75,6 +76,12 @@ u8  strings[5118]
 Commands start with `SCR_CMD_HEADER { s16 cmd_this, u16 type, s16 cmd_next,
 s16 return_value }`. `cmd_this` and `cmd_next` are indices into the base-pointer
 table.
+
+Per-mission scripts use a smaller container
+(`u16 base_ptr_idx, u16 start_cmd, u32 data_len, u16 pointers[1536],
+u8 script_data[data_len]`) designed to be copied into the base script's
+tables at load time; the viewer parses them standalone with their combined
+numbering preserved.
 
 ## Security
 
