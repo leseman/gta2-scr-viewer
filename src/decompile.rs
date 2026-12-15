@@ -980,6 +980,25 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
             idx_at(cmd, 0x1A)
         ),
         282 => format!("ADD_MULTIPLIER ({}, {})", n1(), idx_at(cmd, 0x0A)),
+        283 => format!(
+            "SET_DIR_OF_TV_VANS ({}, {})",
+            fix_at(cmd, 0x08),
+            fix_at(cmd, 0x0C)
+        ),
+        350 => format!(
+            "SUPPRESS_THIS_CAR_MODEL ({})",
+            if idx_at(cmd, 0x08) < 0 {
+                "NONE".to_string()
+            } else {
+                car_name(idx_at(cmd, 0x08))
+            }
+        ),
+        353 => {
+            let models: Vec<String> = (0..19)
+                .map(|i| car_name(read_u8(&cmd.bytes, 0x08 + i).unwrap_or(0) as i16))
+                .collect();
+            format!("DECLARE_POWERUP_CARLIST ({})", models.join(", "))
+        }
         329 => format!(
             "DO_EASY_PHONE_TEMPLATE ({}, {}, {}, {}, {}, {}, {}, {}, {})",
             idx_at(cmd, 0x08),
@@ -1674,6 +1693,33 @@ mod tests {
             out.contains("DO_EASY_PHONE_TEMPLATE (3098, #765, #10, #11, #12, #13, #14, #45, 2)"),
             "{out}"
         );
+    }
+
+    #[test]
+    fn carlist_tvvan_suppress() {
+        let s = scr(seq([
+            // 19 packed model bytes: SPIDER(44), GRAHAM(18), ALFA(0), ALLARD(1), rest 0.
+            cmd(1, 353, 2, 0, &[(0x08, 44 | (18 << 8)), (0x0A, 1 << 8)]),
+            // XY pos (44.5, 101.0) as Fix16 pairs.
+            cmd(
+                2,
+                283,
+                3,
+                0,
+                &[(0x08, 8192), (0x0A, 11), (0x0C, 16384), (0x0E, 25)],
+            ),
+            cmd(3, 350, 4, 0, &[(0x08, 27)]),
+            cmd(4, 350, 5, 0, &[(0x08, 0xFFFF)]),
+            cmd(5, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(
+            out.contains("DECLARE_POWERUP_CARLIST (SPIDER, GRAHAM, ALFA, ALLARD, ALFA"),
+            "{out}"
+        );
+        assert!(out.contains("SET_DIR_OF_TV_VANS (44.500, 101.0)"), "{out}");
+        assert!(out.contains("SUPPRESS_THIS_CAR_MODEL (ICECREAM)"), "{out}");
+        assert!(out.contains("SUPPRESS_THIS_CAR_MODEL (NONE)"), "{out}");
     }
 
     #[test]
