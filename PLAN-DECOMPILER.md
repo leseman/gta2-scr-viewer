@@ -62,12 +62,18 @@ share to 0.4% (37 of 9,232 lines).
 
 Door declares (single + double), `PERFORM_SAVE_GAME`/`SAVE_GAME`,
 `SET_DEATHARREST_STATE`, level-end arrows, the `STORE_*` getters,
-`REMOVE_WEAPONS`, and `SET_CHAR_SHOOTING_SKILL` followed; 12 raw lines
-remain, all scattered pairs of simple one/two-parameter commands
-(crane enable/disable, empty station, char-do-nothing, bonus3, car lock).
+`REMOVE_WEAPONS`, and `SET_CHAR_SHOOTING_SKILL` followed; the crane/station/char/bonus/lock pairs closed the tail.
+Measured raw share across the 18 sample base scripts: **0 of 9,232 lines**.
 
-## Stage 3 — full command coverage
+## Stage 3 — full command coverage (done for base scripts)
 
-Decode the remaining command layouts (block-bitfield commands, light and
-phone structs, mission/thread boundaries) and give object/car/sound model
-IDs their enum names where the layout is known, then re-measure coverage.
+All command families occurring in the 18 sample base scripts now decode to
+named syntax (0 raw fallback lines). Remaining possible work:
+
+- Mission scripts: the per-mission `.scr` files in a GTA2 install use the
+  smaller mission format and normally run combined with a base script; the
+  viewer does not parse those yet.
+- Enum names for object/sound model IDs in the few declaration summaries
+  that still print numeric model IDs.
+- Rare opcodes that never occur in the sample scripts (e.g. `FOR_LOOP`,
+  `DO_WHILE`) still fall back to the compact summary.

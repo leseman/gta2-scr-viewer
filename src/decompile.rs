@@ -525,6 +525,50 @@ fn threat_search_name(idx: i16) -> String {
     name.to_string()
 }
 
+fn killed_by_name(idx: i16) -> String {
+    let name = match idx {
+        0 => "NOT_DAMAGED",
+        1 => "BY_VEHICLE",
+        2 => "BY_TRAIN_TRACKS",
+        3 => "BY_OWN_VEHICLE",
+        4 => "BY_EXPLOSION",
+        5 => "BY_DROWNING",
+        6 => "BY_POLICE",
+        7 => "BY_DUMMY_CAR",
+        8 => "BY_PUBLIC_TRANSPORT",
+        9 => "BY_UNKNOWN_WEAPON",
+        10 => "BY_PUNCH",
+        11 => "BY_GUN",
+        12 => "BY_CAR_BOMB",
+        13 => "BY_FIRE",
+        14 => "BY_FLAMETHROWER",
+        15 => "BY_GRENADE",
+        16 => "BY_MOLOTOV",
+        17 => "BY_ROCKET_LAUNCHER",
+        18 => "BY_ELECTRO_WEAPON",
+        19 => "BY_SHOTGUN",
+        20 => "BY_WATER_CANNON",
+        21 => "BY_CAR_MINE",
+        22 => "BY_ANY_FOOT_WEAPON",
+        23 => "BY_ANY_WEAPON",
+        _ => return idx.to_string(),
+    };
+    name.to_string()
+}
+
+fn lock_name(idx: i16) -> String {
+    let name = match idx {
+        0 => "NO_LOCK",
+        1 => "LOCKED",
+        2 => "LOCKOUT_THIEF",
+        3 => "UNLOCKED",
+        4 => "LOCKED_PERMANENTLY",
+        5 => "LOCKOUT_PLAYER",
+        _ => return idx.to_string(),
+    };
+    name.to_string()
+}
+
 fn threat_reaction_name(idx: i16) -> String {
     let name = match idx {
         0 => "NO_REACTION",
@@ -1161,7 +1205,75 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
                 idx_at(cmd, 0x0C)
             )
         }
+        248 => format!("ENABLE_CRANE ({})", n1()),
+        249 => format!("DISABLE_CRANE ({})", n1()),
+        278 => format!(
+            "CHANGE_CAR_LOCK ({}, {})",
+            n1(),
+            lock_name(idx_at(cmd, 0x0A))
+        ),
+        286 => format!(
+            "SET_STATION_INFO ({}, NO_TRAIN)",
+            string_ref(scr, idx_at(cmd, 0x08))
+        ),
+        288..=291 => {
+            let subtype = read_u8(&cmd.bytes, 0x0A).unwrap_or(0);
+            let is_char = subtype & 1 == 1;
+            let is_gang = subtype & 2 == 2;
+            let target = idx_at(cmd, 0x0E);
+            let extra1 = if target < 0 {
+                "NONE".to_string()
+            } else if is_gang {
+                string_ref(scr, target)
+            } else if is_char {
+                occupation_name(target)
+            } else {
+                car_name(target)
+            };
+            let remap = read_u8(&cmd.bytes, 0x0B).unwrap_or(0) as i8;
+            let lastparams = match cmd.cmd_type {
+                288 => extra1,
+                289 => format!("{extra1}, NONE"),
+                _ => format!(
+                    "{extra1}, {}",
+                    if remap == -2 {
+                        "NONE".to_string()
+                    } else {
+                        remap.to_string()
+                    }
+                ),
+            };
+            let zone_idx = idx_at(cmd, 0x08);
+            let zone = if zone_idx < 0 {
+                "NO_ZONE".to_string()
+            } else {
+                string_ref(scr, zone_idx)
+            };
+            let car_idx = idx_at(cmd, 0x12);
+            format!(
+                "{} = START_BONUS_CHECK ({}, {}, {}, {}, {}, {}, {}, {}, {})",
+                names.var(idx_at(cmd, 0x18)),
+                zone,
+                idx_at(cmd, 0x10),
+                read_u8(&cmd.bytes, 0x0C).unwrap_or(0),
+                val32(cmd, 0x14),
+                if is_char { "CHAR" } else { "CAR" },
+                flag_name(
+                    read_u8(&cmd.bytes, 0x0D).unwrap_or(0) as u16,
+                    "EXCLUSIVE",
+                    "NOT_EXCLUSIVE"
+                ),
+                killed_by_name(idx_at(cmd, 0x1A)),
+                if car_idx < 0 {
+                    "NONE".to_string()
+                } else {
+                    car_name(car_idx)
+                },
+                lastparams
+            )
+        }
         282 => format!("ADD_MULTIPLIER ({}, {})", n1(), idx_at(cmd, 0x0A)),
+        360 => format!("MAKE_CHAR_DO_NOTHING ({})", n1()),
         283 => format!(
             "SET_DIR_OF_TV_VANS ({}, {})",
             fix_at(cmd, 0x08),
@@ -2206,6 +2318,55 @@ mod tests {
         assert!(out.contains("SET_ENTER_CONTROL_STATUS (chr1, ON)"), "{out}");
         assert!(out.contains("SET_CAR_NO_COLLIDE (auto1)"), "{out}");
         assert!(out.contains("STOP_PHONE (obj1)"), "{out}");
+    }
+
+    #[test]
+    fn pairs_cranes_station_bonus_lock() {
+        let s = scr(seq([
+            cmd(30, 36, 31, 0, &[]),
+            cmd(457, 6, 458, 0, &[]),
+            cmd(764, 9, 765, 0, &[]),
+            cmd(20, 401, 21, 0, &[]),
+            cmd(3, 248, 4, 0, &[(0x08, 30)]),
+            cmd(4, 249, 5, 0, &[(0x08, 30)]),
+            cmd(5, 286, 6, 0, &[(0x08, 1063)]),
+            cmd(6, 360, 7, 0, &[(0x08, 457)]),
+            cmd(7, 278, 8, 0, &[(0x08, 764), (0x0A, 5)]),
+            // START_BONUS3: NO_ZONE, CHAR, count 30, time 3600, occupation
+            // 51, attack car 54 (MERC), by rocket launcher, bonus var 20.
+            cmd(
+                8,
+                290,
+                9,
+                0,
+                &[
+                    (0x08, 0xFFFF),
+                    (0x0A, 1 | (0xFE << 8)),
+                    (0x0C, 30),
+                    (0x0E, 51),
+                    (0x10, 3600),
+                    (0x12, 54),
+                    (0x18, 20),
+                    (0x1A, 17),
+                ],
+            ),
+            cmd(9, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(out.contains("ENABLE_CRANE (crane1)"), "{out}");
+        assert!(out.contains("DISABLE_CRANE (crane1)"), "{out}");
+        assert!(out.contains("SET_STATION_INFO (#1063, NO_TRAIN)"), "{out}");
+        assert!(out.contains("MAKE_CHAR_DO_NOTHING (chr1)"), "{out}");
+        assert!(
+            out.contains("CHANGE_CAR_LOCK (auto1, LOCKOUT_PLAYER)"),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "bonus1 = START_BONUS_CHECK (NO_ZONE, 3600, 30, 0, CHAR, NOT_EXCLUSIVE, BY_ROCKET_LAUNCHER, TANK, NO_OCCUPATION, NONE)"
+            ),
+            "{out}"
+        );
     }
 
     #[test]
