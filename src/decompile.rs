@@ -143,7 +143,7 @@ fn decl_prefix(typ: u16) -> Option<&'static str> {
         275 | 276 => "savecount",
         287 => "radio",
         326 | 327 => "sound",
-        378..=380 => "door",
+        375..=380 => "door",
         401 => "bonus",
         413 => "onscreen",
         _ => return None,
@@ -250,6 +250,40 @@ fn light_colour(cmd: &Command) -> String {
         read_u8(&cmd.bytes, 0x19).unwrap_or(0),
         read_u8(&cmd.bytes, 0x18).unwrap_or(0)
     )
+}
+
+fn face_name(idx: u8) -> String {
+    match idx {
+        1 => "LEFT".to_string(),
+        2 => "RIGHT".to_string(),
+        3 => "TOP".to_string(),
+        4 => "BOTTOM".to_string(),
+        5 => "LID".to_string(),
+        other => other.to_string(),
+    }
+}
+
+fn door_open_name(idx: u8) -> String {
+    match idx {
+        0 => "ANY_PLAYER".to_string(),
+        1 => "ANY_CAR".to_string(),
+        2 => "ONE_CAR".to_string(),
+        3 => "ONE_MODEL".to_string(),
+        4 => "ONE_CHAR_ON_FOOT".to_string(),
+        5 => "NONE".to_string(),
+        6 => "ANY_PLAYER_ONE_CAR".to_string(),
+        other => other.to_string(),
+    }
+}
+
+fn door_close_name(idx: u8) -> String {
+    match idx {
+        0 => "CLOSE_NEVER".to_string(),
+        1 => "CLOSE_TIME_DELAY".to_string(),
+        2 => "CLOSE_WHEN_CLEAR".to_string(),
+        3 => "CLOSE_WHEN_OPEN_RULE_FAILS".to_string(),
+        other => other.to_string(),
+    }
 }
 
 fn onoff16(cmd: &Command, off: usize) -> String {
@@ -855,6 +889,67 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
         275 => format!("SAVED_COUNTER {}", self_name()),
         276 => format!("SAVED_COUNTER {} = {}", self_name(), val32(cmd, 0x08)),
         326 => format!("SOUND {}", self_name()),
+        // Door declares (SCR_DOOR_DATA_DEC): S1/D1 plain, S2/D2 with a
+        // car/char/model target, S3/D3 with an integer value.
+        375..=380 => {
+            let style = if cmd.cmd_type <= 377 {
+                "SINGLE"
+            } else {
+                "DOUBLE"
+            };
+            let check = if val32(cmd, 0x20) == 0 && val32(cmd, 0x24) == 0 {
+                "0.0, 0.0, 0.0, 0.0, 0.0".to_string()
+            } else {
+                format!(
+                    "{}, {}, {}, {}, {}",
+                    fix_at(cmd, 0x14),
+                    fix_at(cmd, 0x18),
+                    fix_at(cmd, 0x1C),
+                    fix_at(cmd, 0x20),
+                    fix_at(cmd, 0x24)
+                )
+            };
+            let open_type = read_u8(&cmd.bytes, 0x11).unwrap_or(0);
+            let mut text = format!(
+                "DOOR_DATA {} = {} ({}) ({}) {} {} {} {} {} {} {}",
+                self_name(),
+                style,
+                uc_pos3(cmd, 0x0C),
+                check,
+                face_name(read_u8(&cmd.bytes, 0x0F).unwrap_or(0)),
+                read_u8(&cmd.bytes, 0x10).unwrap_or(0),
+                door_open_name(open_type),
+                door_close_name(read_u8(&cmd.bytes, 0x12).unwrap_or(0)),
+                read_u8(&cmd.bytes, 0x13).unwrap_or(0),
+                flag_name(
+                    read_u8(&cmd.bytes, 0x28).unwrap_or(0) as u16,
+                    "FLIP_RIGHT",
+                    "NOT_FLIPPED"
+                ),
+                flag_name(
+                    read_u8(&cmd.bytes, 0x29).unwrap_or(0) as u16,
+                    "REVERSED",
+                    "NOT_REVERSED"
+                )
+            );
+            match cmd.cmd_type {
+                376 | 379 => {
+                    let some = idx_at(cmd, 0x2A);
+                    let target = if open_type == 3 {
+                        car_name(some)
+                    } else {
+                        names.var(some)
+                    };
+                    text.push(' ');
+                    text.push_str(&target);
+                }
+                377 | 380 => {
+                    text.push_str(&format!(" {}", idx_at(cmd, 0x2A)));
+                }
+                _ => {}
+            }
+            text
+        }
         401 => format!("BONUS {}", self_name()),
         413 => format!("ONSCREEN_COUNTER {}", self_name()),
         // Counter assignments and arithmetic (manual "Counters" section).
@@ -920,14 +1015,7 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
         // uses type:2 | slope:6.
         185 => {
             let info = read_u16(&cmd.bytes, 0x0C).unwrap_or(0);
-            let face = match read_u8(&cmd.bytes, 0x0B).unwrap_or(0) {
-                1 => "LEFT".to_string(),
-                2 => "RIGHT".to_string(),
-                3 => "TOP".to_string(),
-                4 => "BOTTOM".to_string(),
-                5 => "LID".to_string(),
-                other => other.to_string(),
-            };
+            let face = face_name(read_u8(&cmd.bytes, 0x0B).unwrap_or(0));
             format!(
                 "CHANGE_BLOCK SIDE ({}) {} {} {} {} {} {} {}",
                 uc_pos3(cmd, 0x08),
@@ -1481,7 +1569,7 @@ mod tests {
     use super::*;
 
     fn cmd(this: i16, typ: u16, next: i16, ret: i16, args: &[(usize, u16)]) -> Command {
-        let mut bytes = vec![0u8; 40];
+        let mut bytes = vec![0u8; 48];
         bytes[0..2].copy_from_slice(&this.to_le_bytes());
         bytes[2..4].copy_from_slice(&typ.to_le_bytes());
         bytes[4..6].copy_from_slice(&next.to_le_bytes());
@@ -1864,6 +1952,61 @@ mod tests {
         assert!(out.contains("DECLARE_GANG_ONE_MISSIONS_TOTAL (7)"), "{out}");
         assert!(
             out.contains("DECLARE_GANG_ONE_MISSION_FLAG (savecount1, savecount1)"),
+            "{out}"
+        );
+    }
+
+    #[test]
+    fn door_declares() {
+        let s = scr(seq([
+            // S1: block (16,31,3), BOTTOM, ANY_PLAYER_ONE_CAR, close-on-fail.
+            cmd(
+                1,
+                375,
+                2,
+                0,
+                &[
+                    (0x0C, 16 | (31 << 8)),
+                    (0x0E, 3 | (4 << 8)),
+                    (0x10, 6 << 8),
+                    (0x12, 3),
+                ],
+            ),
+            // D2: block (10,20,2), TOP, gr 1, ONE_MODEL, delay 5, check rect,
+            // flip, target model 27 (ICECREAM).
+            cmd(
+                2,
+                379,
+                3,
+                0,
+                &[
+                    (0x0C, 10 | (20 << 8)),
+                    (0x0E, 2 | (3 << 8)),
+                    (0x10, 1 | (3 << 8)),
+                    (0x12, 5 << 8),
+                    (0x14, 40960),
+                    (0x16, 2),
+                    (0x1A, 5),
+                    (0x1C, 32768),
+                    (0x22, 1),
+                    (0x24, 32768),
+                    (0x28, 1),
+                    (0x2A, 27),
+                ],
+            ),
+            cmd(3, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(
+            out.contains(
+                "DOOR_DATA door1 = SINGLE (16, 31, 3) (0.0, 0.0, 0.0, 0.0, 0.0) BOTTOM 0 ANY_PLAYER_ONE_CAR CLOSE_WHEN_OPEN_RULE_FAILS 0 NOT_FLIPPED NOT_REVERSED"
+            ),
+            "{out}"
+        );
+        assert!(
+            out.contains(
+                "DOOR_DATA door2 = DOUBLE (10, 20, 2) (10.500, 20.0, 2.0, 4.0, 2.0) TOP 1 ONE_MODEL CLOSE_NEVER 5 FLIP_RIGHT NOT_REVERSED ICECREAM"
+            ),
             "{out}"
         );
     }
