@@ -76,9 +76,42 @@ pub fn command_summary(scr: &ScrFile, cmd: &Command) -> String {
     }
 }
 
+/// Substitute merged base-script names for `#index` references in listing
+/// lines (mission scripts opened together with their base script).
+fn substitute_external(text: &str, scr: &ScrFile) -> String {
+    if scr.external_vars.is_empty() {
+        return text.to_string();
+    }
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < chars.len() {
+        if chars[i] == '#' {
+            let start = i + 1;
+            let mut j = start;
+            while j < chars.len() && chars[j].is_ascii_digit() {
+                j += 1;
+            }
+            if j > start {
+                let digits: String = chars[start..j].iter().collect();
+                if let Ok(n) = digits.parse::<i16>() {
+                    if let Some(name) = scr.external_vars.get(&n) {
+                        out.push_str(name);
+                        i = j;
+                        continue;
+                    }
+                }
+            }
+        }
+        out.push(chars[i]);
+        i += 1;
+    }
+    out
+}
+
 pub fn format_command(scr: &ScrFile, cmd: &Command) -> String {
     let name = opcode_name(cmd.cmd_type);
-    let args = decode_args(scr, cmd);
+    let args = substitute_external(&decode_args(scr, cmd), scr);
     let next = if cmd.cmd_next < 0 {
         "END".to_string()
     } else if let Some(abs) = cmd.next_abs {

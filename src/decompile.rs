@@ -151,27 +151,89 @@ fn decl_prefix(typ: u16) -> Option<&'static str> {
     })
 }
 
-fn build_names(ordered: &[&Command]) -> Names {
+fn build_names(scr: &ScrFile, ordered: &[&Command]) -> Names {
+    // Seed with names from a merged base script (mission viewing), and
+    // continue each prefix's numbering after the highest base number.
     let mut names = Names {
-        vars: HashMap::new(),
-        funcs: HashMap::new(),
+        vars: scr.external_vars.clone(),
+        funcs: scr.external_funcs.clone(),
     };
     let mut counters: HashMap<&'static str, usize> = HashMap::new();
-    let mut func_count = 0usize;
+    for name in names.vars.values() {
+        let split = name
+            .rfind(|c: char| !c.is_ascii_digit())
+            .map(|i| i + 1)
+            .unwrap_or(0);
+        if let Ok(n) = name[split..].parse::<usize>() {
+            if let Some(prefix) = PREFIXES.iter().find(|p| **p == &name[..split]) {
+                let entry = counters.entry(prefix).or_insert(0);
+                *entry = (*entry).max(n);
+            }
+        }
+    }
+    let mut func_count = names
+        .funcs
+        .values()
+        .filter_map(|n| n.strip_prefix("function"))
+        .filter_map(|s| s.parse::<usize>().ok())
+        .max()
+        .unwrap_or(0);
     for cmd in ordered {
         if let Some(prefix) = decl_prefix(cmd.cmd_type) {
             let n = counters.entry(prefix).or_insert(0);
             *n += 1;
-            names.vars.insert(cmd.cmd_this, format!("{prefix}{n}"));
+            names
+                .vars
+                .entry(cmd.cmd_this)
+                .or_insert_with(|| format!("{prefix}{n}"));
         }
         if cmd.cmd_type == T_FUNCTION {
             func_count += 1;
             names
                 .funcs
-                .insert(cmd.cmd_this, format!("function{func_count}"));
+                .entry(cmd.cmd_this)
+                .or_insert_with(|| format!("function{func_count}"));
         }
     }
     names
+}
+
+const PREFIXES: &[&str] = &[
+    "p",
+    "chr",
+    "auto",
+    "obj",
+    "count",
+    "savecount",
+    "arrow",
+    "thread",
+    "conv",
+    "gen",
+    "des",
+    "crane",
+    "crusher",
+    "trigger",
+    "light",
+    "timer",
+    "radio",
+    "sound",
+    "door",
+    "bonus",
+    "onscreen",
+];
+
+/// Merge a base script's generated names (and string table, when the
+/// mission has none) into a mission script so references to base-script
+/// declarations resolve to names instead of `#index`.
+pub fn merge_base_names(scr: &mut ScrFile, base: &ScrFile) {
+    let mut base_ordered: Vec<&Command> = base.commands.iter().collect();
+    base_ordered.sort_by_key(|c| c.cmd_this);
+    let base_names = build_names(base, &base_ordered);
+    scr.external_vars = base_names.vars;
+    scr.external_funcs = base_names.funcs;
+    if scr.strings.is_empty() {
+        scr.strings = base.strings.clone();
+    }
 }
 
 fn idx_at(cmd: &Command, off: usize) -> i16 {
@@ -1738,7 +1800,7 @@ pub fn render_code(scr: &ScrFile) -> String {
     for cmd in &ordered {
         by_index.entry(cmd.cmd_this).or_insert(cmd);
     }
-    let names = build_names(&ordered);
+    let names = build_names(scr, &ordered);
 
     // Condition atoms: commands whose execution continues (after optional
     // NOT toggles) at an IF_JUMP.
@@ -2087,6 +2149,9 @@ mod tests {
             commands,
             strings: Vec::new(),
             warnings: Vec::new(),
+            is_mission: false,
+            external_vars: HashMap::new(),
+            external_funcs: HashMap::new(),
         }
     }
 
@@ -2910,6 +2975,40 @@ mod tests {
             out.contains("SET_MIN_MEMBERS_BEFORE_GROUP_SPLITS (chr1, 3)"),
             "{out}"
         );
+    }
+
+    #[test]
+    fn merge_base_names_resolves_mission_refs() {
+        let mut base = scr(seq([
+            cmd(1, 5, 10, 0, &[]),
+            cmd(10, 276, 11, 0, &[]),
+            cmd(11, 21, 20, 0, &[]),
+            cmd(20, T_FUNCTION, 21, 0, &[]),
+            cmd(21, 60, -1, 0, &[]),
+        ]));
+        base.strings.push(crate::scr::StringEntry {
+            offset: 0,
+            str_id: 45,
+            zone_idx: 0,
+            kind: 17,
+            length: 9,
+            text: "krisgang".to_string(),
+        });
+        let mut mission = scr(seq([
+            cmd(50, 6, 1130, 0, &[]),
+            cmd(1130, 340, 1131, 0, &[(0x08, 10), (0x0A, 5)]),
+            cmd(1131, 21, 1132, 0, &[]),
+            cmd(1132, 258, 1133, 0, &[(0x08, 50), (0x0A, 45)]),
+            cmd(1133, 60, -1, 0, &[]),
+        ]));
+        mission.is_mission = true;
+        merge_base_names(&mut mission, &base);
+        let out = render_code(&mission);
+        // Base-script counter resolves; mission counter continues numbering.
+        assert!(out.contains("SET savecount1 = 5"), "{out}");
+        assert!(out.contains("COUNTER count2 = 0"), "{out}");
+        // Gang name comes from the adopted base string table.
+        assert!(out.contains("ADD_CHAR_TO_GANG (chr1, krisgang)"), "{out}");
     }
 
     #[test]

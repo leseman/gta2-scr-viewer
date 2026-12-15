@@ -41,7 +41,9 @@ score calls, threat and objective setters, common boolean checks, basic
 declarations/creations) were added in stages 2–3: raw `args[...]` fallbacks
 dropped from 36.8% to zero across all 87 sample scripts — the 18 base
 scripts plus the 69 smaller per-mission scripts, which the viewer also
-opens (standalone; references to base-script variables stay numeric). The decompiled view is
+opens. Opening a mission script automatically loads its sibling base
+script (`data/<level>.scr`; CLI: `--base <path>`) so references to
+base-script variables and strings resolve to names. The decompiled view is
 syntax-coloured (keywords, commands, variables, values, comments in a dark
 editor palette) and separates blocks with blank lines after `ENDIF`,
 `ENDWHILE`, and function `RETURN`s. See

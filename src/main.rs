@@ -9,10 +9,21 @@ mod scr;
 use std::path::PathBuf;
 
 fn main() -> eframe::Result {
-    let mut args = std::env::args_os().skip(1);
-    let dump = std::env::args_os().any(|a| a == "--dump" || a == "-d");
-    let decompile = std::env::args_os().any(|a| a == "--decompile" || a == "-c");
-    let initial_path = args
+    let raw_args: Vec<std::ffi::OsString> = std::env::args_os().skip(1).collect();
+    let mut base_path: Option<PathBuf> = None;
+    let mut filtered: Vec<std::ffi::OsString> = Vec::new();
+    let mut iter = raw_args.iter();
+    while let Some(arg) = iter.next() {
+        if arg == "--base" {
+            base_path = iter.next().map(PathBuf::from);
+        } else {
+            filtered.push(arg.clone());
+        }
+    }
+    let dump = filtered.iter().any(|a| a == "--dump" || a == "-d");
+    let decompile = filtered.iter().any(|a| a == "--decompile" || a == "-c");
+    let initial_path = filtered
+        .into_iter()
         .find(|a| a != "--dump" && a != "-d" && a != "--decompile" && a != "-c")
         .map(PathBuf::from);
 
@@ -20,7 +31,26 @@ fn main() -> eframe::Result {
         match initial_path {
             Some(path) => match std::fs::read(&path) {
                 Ok(data) => match scr::ScrFile::parse(&data) {
-                    Ok(script) => {
+                    Ok(mut script) => {
+                        if script.is_mission {
+                            let resolved_base = base_path
+                                .clone()
+                                .or_else(|| scr::ScrFile::sibling_base_path(&path));
+                            if let Some(base_file) = resolved_base {
+                                match std::fs::read(&base_file)
+                                    .ok()
+                                    .and_then(|d| scr::ScrFile::parse(&d).ok())
+                                {
+                                    Some(base) if !base.is_mission => {
+                                        decompile::merge_base_names(&mut script, &base);
+                                    }
+                                    _ => eprintln!(
+                                        "Warning: ignoring unusable base script {}",
+                                        base_file.display()
+                                    ),
+                                }
+                            }
+                        }
                         if decompile {
                             print!("{}", decompile::render_code(&script));
                         } else {
@@ -39,8 +69,8 @@ fn main() -> eframe::Result {
                 }
             },
             None => {
-                eprintln!("Usage: gta-scr-viewer --dump <file.scr>");
-                eprintln!("       gta-scr-viewer --decompile <file.scr>");
+                eprintln!("Usage: gta-scr-viewer --dump <file.scr> [--base <base.scr>]");
+                eprintln!("       gta-scr-viewer --decompile <file.scr> [--base <base.scr>]");
                 std::process::exit(1);
             }
         }

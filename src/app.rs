@@ -52,14 +52,29 @@ impl App {
     fn load_path(&mut self, path: PathBuf) {
         match std::fs::read(&path) {
             Ok(data) => match ScrFile::parse(&data) {
-                Ok(scr) => {
+                Ok(mut scr) => {
+                    let mut base_note = String::new();
+                    if scr.is_mission {
+                        if let Some(base_path) = ScrFile::sibling_base_path(&path) {
+                            if let Ok(base_data) = std::fs::read(&base_path) {
+                                if let Ok(base) = ScrFile::parse(&base_data) {
+                                    if !base.is_mission {
+                                        crate::decompile::merge_base_names(&mut scr, &base);
+                                        base_note =
+                                            format!(" (names from {})", base_path.display());
+                                    }
+                                }
+                            }
+                        }
+                    }
                     self.listing = render_script(&scr);
                     self.decompiled = render_code(&scr);
                     self.status = format!(
-                        "Loaded {} ({} commands, {} strings)",
+                        "Loaded {} ({} commands, {} strings){}",
                         path.display(),
                         scr.commands.len(),
-                        scr.strings.len()
+                        scr.strings.len(),
+                        base_note
                     );
                     self.path = Some(path);
                     self.script = Some(scr);

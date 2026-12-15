@@ -70,11 +70,12 @@ Measured raw share across the 18 sample base scripts: **0 of 9,232 lines**.
 All command families occurring in the 18 sample base scripts now decode to
 named syntax (0 raw fallback lines). Remaining possible work:
 
-- Mission scripts: done — the smaller per-mission `.scr` files now open
-  standalone (combined pointer numbering preserved; references to
-  base-script variables/strings stay numeric, since those live in the base
-  script). Loading a mission *with* its base script to resolve those names
-  is possible future work.
+- Mission scripts: done — the smaller per-mission `.scr` files open
+  standalone (combined pointer numbering preserved), and opening one also
+  loads its sibling base script (`data/<level>.scr`, or `--base <path>` on
+  the CLI) so base-script variables and strings resolve to names. Remaining
+  numeric references in sample output: 165 `IF_JUMP` jump targets on
+  unassigned exec-loop links.
 - Enum names for object/sound model IDs (done since: `OBJ_DATA`,
   `CREATE_OBJ`, generator and parked-car declarations, and sound
   declarations now print model names such as `GREEN_PHONE`, `BIN`,

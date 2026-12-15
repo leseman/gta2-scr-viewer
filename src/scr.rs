@@ -28,6 +28,11 @@ pub struct ScrFile {
     pub commands: Vec<Command>,
     pub strings: Vec<StringEntry>,
     pub warnings: Vec<String>,
+    pub is_mission: bool,
+    /// Variable/function names from a base script this mission was merged
+    /// with (see `decompile::merge_base_names`); empty when standalone.
+    pub external_vars: std::collections::HashMap<i16, String>,
+    pub external_funcs: std::collections::HashMap<i16, String>,
 }
 
 #[derive(Debug, Clone)]
@@ -89,6 +94,9 @@ impl ScrFile {
             commands,
             strings,
             warnings,
+            is_mission: false,
+            external_vars: std::collections::HashMap::new(),
+            external_funcs: std::collections::HashMap::new(),
         })
     }
 
@@ -147,7 +155,19 @@ impl ScrFile {
             commands,
             strings: Vec::new(),
             warnings,
+            is_mission: true,
+            external_vars: std::collections::HashMap::new(),
+            external_funcs: std::collections::HashMap::new(),
         })
+    }
+
+    /// Conventional sibling base script for a mission file:
+    /// `.../data/<level>/<mission>.scr` -> `.../data/<level>.scr`.
+    pub fn sibling_base_path(mission_path: &std::path::Path) -> Option<std::path::PathBuf> {
+        let dir = mission_path.parent()?;
+        let level = dir.file_name()?.to_str()?;
+        let candidate = dir.parent()?.join(format!("{level}.scr"));
+        candidate.is_file().then_some(candidate)
     }
 
     pub fn base_pointer_commands(&self) -> Vec<(usize, u16)> {
