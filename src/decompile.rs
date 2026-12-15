@@ -1253,6 +1253,16 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
         ),
         269 => format!("SWITCH_GENERATOR ({}, {})", n1(), val16(cmd, 0x0A)),
         274 => format!("LAUNCH_MISSION ({})", string_ref(scr, idx_at(cmd, 0x08))),
+        277 => "SAVE_GAME ()".to_string(),
+        438 => format!(
+            "PERFORM_SAVE_GAME ({}, {}, {}, {}, {}, {})",
+            names.var(idx_at(cmd, 0x08)),
+            fix_at(cmd, 0x0C),
+            fix_at(cmd, 0x10),
+            fix_at(cmd, 0x14),
+            fix_at(cmd, 0x18),
+            fix_at(cmd, 0x1C)
+        ),
         285 => format!(
             "SET_STATION_INFO ({}, {}, {}, {})",
             string_ref(scr, idx_at(cmd, 0x08)),
@@ -2009,6 +2019,38 @@ mod tests {
             ),
             "{out}"
         );
+    }
+
+    #[test]
+    fn perform_save_game() {
+        let s = scr(seq([
+            cmd(7, 214, 8, 0, &[]),
+            // trigger 7, rect (44.5, 100.5, 2.0) size (3.0, 1.0), as in bil.scr.
+            cmd(
+                8,
+                438,
+                9,
+                0,
+                &[
+                    (0x08, 7),
+                    (0x0C, 8192),
+                    (0x0E, 11),
+                    (0x10, 8192),
+                    (0x12, 25),
+                    (0x14, 32768),
+                    (0x18, 49152),
+                    (0x1C, 16384),
+                ],
+            ),
+            cmd(9, 277, 10, 0, &[]),
+            cmd(10, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(
+            out.contains("PERFORM_SAVE_GAME (trigger1, 44.500, 100.500, 2.0, 3.0, 1.0)"),
+            "{out}"
+        );
+        assert!(out.contains("SAVE_GAME ()"), "{out}");
     }
 
     #[test]
