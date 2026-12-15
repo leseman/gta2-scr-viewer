@@ -54,9 +54,11 @@ bringing the measured raw share to 1.3%.
 The gang density ratio setters (`SET_CARDENSITY` … `SET_POLICEPED_RATIO`)
 followed, bringing the measured raw share to 1.1%.
 
-Remaining raw families: conveyor decsets, single door declares,
-mission-flag declarations (`PASSED_FLAG`, `TOTAL_MISSIONS`, gang mission
-totals, `FINISH_SCORE`), and a few declaration structs.
+Conveyor decsets followed, bringing the measured raw share to 1.0%.
+
+Remaining raw families: single door declares, mission-flag declarations
+(`PASSED_FLAG`, `TOTAL_MISSIONS`, gang mission totals, `FINISH_SCORE`),
+and a few declaration structs.
 
 ## Stage 3 — full command coverage
 

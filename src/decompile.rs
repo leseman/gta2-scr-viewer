@@ -801,6 +801,15 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
         21 | 22 => format!("COUNTER {} = {}", self_name(), val32(cmd, 0x08)),
         23 => format!("ARROW_DATA {}", self_name()),
         25 => format!("CONVEYOR {}", self_name()),
+        26 | 27 => format!(
+            "CONVEYOR {} = ({}) ({}, {}) {} {}",
+            self_name(),
+            pos3(cmd, 0x0C),
+            fix_at(cmd, 0x18),
+            fix_at(cmd, 0x1C),
+            read_u8(&cmd.bytes, 0x20).unwrap_or(0) as i8,
+            read_u8(&cmd.bytes, 0x21).unwrap_or(0) as i8
+        ),
         28 => format!("GENERATOR {}", self_name()),
         33 => format!("DESTRUCTOR {}", self_name()),
         217 => format!(
@@ -1763,6 +1772,36 @@ mod tests {
         assert!(out.contains("SET_CARDENSITY (B05, 600)"), "{out}");
         assert!(out.contains("SET_GOODCAR_RATIO (B05, 400)"), "{out}");
         assert!(out.contains("SET_POLICEPED_RATIO (#6, 50)"), "{out}");
+    }
+
+    #[test]
+    fn conveyor_decsets() {
+        let s = scr(seq([
+            // pos (167.5, 39.5, 3.0), size (5.0, 1.0), speed (-1, 0).
+            cmd(
+                3,
+                27,
+                4,
+                0,
+                &[
+                    (0x0C, 57344),
+                    (0x0E, 41),
+                    (0x10, 57344),
+                    (0x12, 9),
+                    (0x14, 49152),
+                    (0x18, 16384),
+                    (0x1A, 1),
+                    (0x1C, 16384),
+                    (0x20, 255),
+                ],
+            ),
+            cmd(4, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(
+            out.contains("CONVEYOR conv1 = (167.500, 39.500, 3.0) (5.0, 1.0) -1 0"),
+            "{out}"
+        );
     }
 
     #[test]
