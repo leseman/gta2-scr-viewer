@@ -1254,6 +1254,7 @@ fn statement_text(scr: &ScrFile, cmd: &Command, names: &Names) -> String {
         269 => format!("SWITCH_GENERATOR ({}, {})", n1(), val16(cmd, 0x0A)),
         274 => format!("LAUNCH_MISSION ({})", string_ref(scr, idx_at(cmd, 0x08))),
         277 => "SAVE_GAME ()".to_string(),
+        432 => format!("SET_DEATHARREST_STATE ({}, {})", n1(), onoff16(cmd, 0x0A)),
         438 => format!(
             "PERFORM_SAVE_GAME ({}, {}, {}, {}, {}, {})",
             names.var(idx_at(cmd, 0x08)),
@@ -2051,6 +2052,19 @@ mod tests {
             "{out}"
         );
         assert!(out.contains("SAVE_GAME ()"), "{out}");
+    }
+
+    #[test]
+    fn death_arrest_state() {
+        let s = scr(seq([
+            cmd(1, 5, 2, 0, &[]),
+            cmd(2, 432, 3, 0, &[(0x08, 1), (0x0A, 1)]),
+            cmd(3, 432, 4, 0, &[(0x08, 1), (0x0A, 0)]),
+            cmd(4, 60, -1, 0, &[]),
+        ]));
+        let out = render_code(&s);
+        assert!(out.contains("SET_DEATHARREST_STATE (p1, ON)"), "{out}");
+        assert!(out.contains("SET_DEATHARREST_STATE (p1, OFF)"), "{out}");
     }
 
     #[test]
