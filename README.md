@@ -35,13 +35,17 @@ control flow from the binary command graph:
 - `NOT (cond)`, and `AND` / `OR` condition chains
 
 Generated variable names (assigned from declaration commands, e.g. `count1`,
-`savecount95`, `gen4`, `chr3`) and manual-style statement syntax for the
+`savecount95`, `gen4`, `chr3`; original source names are not stored in
+`.SCR` files) and manual-style statement syntax for the
 frequent command families (counter assignments/arithmetic, generator/door/
 score calls, threat and objective setters, common boolean checks, basic
 declarations/creations) were added in stages 2–3: raw `args[...]` fallbacks
 dropped from 36.8% to zero across all 87 sample scripts — the 18 base
 scripts plus the 69 smaller per-mission scripts, which the viewer also
-opens. Opening a mission script automatically loads its sibling base
+opens. Function labels likewise get descriptive heuristic names where the
+game mechanics make the role unambiguous (`krisgang_phone`,
+`perform_save_game`, `launch_bil_ke1`, `mission_start`), falling back to
+`functionN`. Opening a mission script automatically loads its sibling base
 script (`data/<level>.scr`; CLI: `--base <path>`) so references to
 base-script variables and strings resolve to names. The decompiled view is
 syntax-coloured (keywords, commands, variables, values, comments in a dark

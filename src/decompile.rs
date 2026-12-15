@@ -195,7 +195,112 @@ fn build_names(scr: &ScrFile, ordered: &[&Command]) -> Names {
                 .or_insert_with(|| format!("function{func_count}"));
         }
     }
+    heuristic_function_names(scr, ordered, &mut names);
     names
+}
+
+/// Original source names are not stored in `.SCR` files (only pointer
+/// indices survive compilation), so functions start out as `functionN`.
+/// Where the game mechanics make a function's role unambiguous — the
+/// thread trigger that launches it, or distinctive commands in its body
+/// (perform-save-game, phone templates, mission launches, bonus starts) —
+/// replace the generic name with a descriptive one. Ambiguous functions
+/// keep `functionN`. Duplicate descriptive names get a numeric suffix.
+fn heuristic_function_names(scr: &ScrFile, ordered: &[&Command], names: &mut Names) {
+    fn sanitize(raw: &str) -> String {
+        let cleaned: String = raw
+            .to_lowercase()
+            .chars()
+            .map(|c| {
+                if c.is_ascii_alphanumeric() || c == '_' {
+                    c
+                } else {
+                    '_'
+                }
+            })
+            .collect();
+        cleaned.trim_matches('_').to_string()
+    }
+
+    let mut trigger_of: HashMap<i16, u16> = HashMap::new();
+    for cmd in ordered {
+        if matches!(cmd.cmd_type, 210..=214 | 434) {
+            let func = idx_at(cmd, 0x0E);
+            if func >= 0 {
+                trigger_of.entry(func).or_insert(cmd.cmd_type);
+            }
+        }
+    }
+
+    let func_positions: Vec<usize> = ordered
+        .iter()
+        .enumerate()
+        .filter(|(_, c)| c.cmd_type == T_FUNCTION)
+        .map(|(i, _)| i)
+        .collect();
+    let mut used: HashMap<String, usize> = HashMap::new();
+    for (fi, &pos) in func_positions.iter().enumerate() {
+        let func_idx = ordered[pos].cmd_this;
+        let end = func_positions.get(fi + 1).copied().unwrap_or(ordered.len());
+        let body = &ordered[pos + 1..end];
+        let find = |pred: &dyn Fn(u16) -> bool| body.iter().find(|c| pred(c.cmd_type));
+
+        let candidate: Option<String> = if find(&|t| t == 438).is_some() {
+            Some("perform_save_game".to_string())
+        } else if let Some(phone) = find(&|t| matches!(t, 263 | 329)) {
+            let gang = string_ref(scr, idx_at(phone, 0x18));
+            let gang = sanitize(&gang);
+            if gang.is_empty() || gang.starts_with('#') {
+                Some("phone_template".to_string())
+            } else {
+                Some(format!("{gang}_phone"))
+            }
+        } else if let Some(launch) = find(&|t| t == 274) {
+            let mission = string_ref(scr, idx_at(launch, 0x08));
+            let stem = mission
+                .rsplit_once('.')
+                .map(|(s, _)| s)
+                .unwrap_or(&mission)
+                .to_string();
+            let stem = sanitize(&stem);
+            if stem.is_empty() || stem.starts_with('#') {
+                None
+            } else {
+                Some(format!("launch_{stem}"))
+            }
+        } else if let Some(bonus) = find(&|t| (288..=291).contains(&t)) {
+            Some(format!("start_{}", names.var(idx_at(bonus, 0x18))))
+        } else if let Some(trigger_type) = trigger_of.get(&func_idx) {
+            Some(
+                match trigger_type {
+                    213 => "answer_phone",
+                    211 => "char_in_car",
+                    212 => "char_in_block",
+                    214 => "char_in_area",
+                    434 => "char_in_area_any_means",
+                    _ => "thread_trigger",
+                }
+                .to_string(),
+            )
+        } else if find(&|t| t == 319).is_some() {
+            Some("finish_level".to_string())
+        } else if find(&|t| t == 272).is_some() {
+            Some("mission_start".to_string())
+        } else {
+            None
+        };
+
+        if let Some(candidate) = candidate {
+            let count = used.entry(candidate.clone()).or_insert(0);
+            *count += 1;
+            let name = if *count == 1 {
+                candidate
+            } else {
+                format!("{candidate}{count}")
+            };
+            names.funcs.insert(func_idx, name);
+        }
+    }
 }
 
 const PREFIXES: &[&str] = &[
@@ -2845,19 +2950,19 @@ mod tests {
         let out = render_code(&s);
         assert!(
             out.contains(
-                "THREAD_TRIGGER trigger1 = THREAD_WAIT_FOR_ANSWER_PHONE (p1, auto1, function1:)"
+                "THREAD_TRIGGER trigger1 = THREAD_WAIT_FOR_ANSWER_PHONE (p1, auto1, answer_phone:)"
             ),
             "{out}"
         );
         assert!(
             out.contains(
-                "THREAD_TRIGGER trigger2 = THREAD_WAIT_FOR_CHAR_IN_BLOCK (p1, 130, 109, 6, function1:)"
+                "THREAD_TRIGGER trigger2 = THREAD_WAIT_FOR_CHAR_IN_BLOCK (p1, 130, 109, 6, answer_phone:)"
             ),
             "{out}"
         );
         assert!(
             out.contains(
-                "THREAD_TRIGGER trigger3 = THREAD_WAIT_FOR_CHAR_IN_AREA (p1, 159.0, 137.0, 2.0, 4.0, 1.0, function1:)"
+                "THREAD_TRIGGER trigger3 = THREAD_WAIT_FOR_CHAR_IN_AREA (p1, 159.0, 137.0, 2.0, 4.0, 1.0, answer_phone:)"
             ),
             "{out}"
         );
@@ -3009,6 +3114,46 @@ mod tests {
         assert!(out.contains("COUNTER count2 = 0"), "{out}");
         // Gang name comes from the adopted base string table.
         assert!(out.contains("ADD_CHAR_TO_GANG (chr1, krisgang)"), "{out}");
+    }
+
+    #[test]
+    fn heuristic_function_names() {
+        let mut s = scr(seq([
+            cmd(20, T_FUNCTION, 21, 0, &[]),
+            // Phone-template body with gang string 45.
+            cmd(21, 329, 22, 0, &[(0x18, 45)]),
+            cmd(22, T_RETURN, 30, 0, &[]),
+            cmd(30, T_FUNCTION, 31, 0, &[]),
+            cmd(31, 438, 32, 0, &[(0x08, 99)]),
+            cmd(32, T_RETURN, 40, 0, &[]),
+            cmd(40, T_FUNCTION, 41, 0, &[]),
+            cmd(41, 274, 42, 0, &[(0x08, 60)]),
+            cmd(42, T_RETURN, 60, 0, &[]),
+            cmd(60, 78, 61, 0, &[(0x08, 20)]),
+            cmd(61, 60, -1, 0, &[]),
+        ]));
+        s.strings.push(crate::scr::StringEntry {
+            offset: 0,
+            str_id: 45,
+            zone_idx: 0,
+            kind: 17,
+            length: 9,
+            text: "krisgang".to_string(),
+        });
+        s.strings.push(crate::scr::StringEntry {
+            offset: 20,
+            str_id: 60,
+            zone_idx: 0,
+            kind: 21,
+            length: 11,
+            text: "bil_ke1.mis".to_string(),
+        });
+        let out = render_code(&s);
+        assert!(out.contains("FUNCTION krisgang_phone:"), "{out}");
+        assert!(out.contains("FUNCTION perform_save_game:"), "{out}");
+        assert!(out.contains("FUNCTION launch_bil_ke1:"), "{out}");
+        // GOSUB references pick up the descriptive name too.
+        assert!(out.contains("GOSUB krisgang_phone:"), "{out}");
     }
 
     #[test]
